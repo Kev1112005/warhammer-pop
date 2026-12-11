@@ -20,6 +20,6 @@
 | Blood Claws | 10 | Unbuilt | Space Wolves Army Set (2025) |  |
 | Grey Hunters | 10 | Unbuilt | Space Wolves Army Set (2025) |  |
 | Thunderwolf Cavalry | 3 | Unbuilt | Thunderwolf Cavalry |  |
-| Logan Grimnar | 1 | Unbuilt | Logan Grimnar | Kit not confirmed (on foot or on Stormrider) |
+| Logan Grimnar | 1 | Unbuilt | Logan Grimnar (2025) | Current Terminator armour kit |
 | Ragnar Blackmane | 1 | Unbuilt | Ragnar Blackmane |  |
 | Brutalis Dreadnought | 1 | Unbuilt | Brutalis Dreadnought |  |
