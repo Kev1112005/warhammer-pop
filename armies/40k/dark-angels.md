@@ -4,11 +4,11 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 3 | 12 |
-| Built | 21 | 99 |
+| Built | 20 | 84 |
 | Primed | 10 | 35 |
 | Painted | 17 | 46 |
 | Not set | 0 | 0 |
-| **Total** | **51** | **192** |
+| **Total** | **50** | **177** |
 
 ## Units
 
@@ -32,7 +32,6 @@
 | Bladeguard Ancient | 1 | Built | Indomitus (Space Marine half) |  |
 | Outriders | 3 | Built | Indomitus (Space Marine half) |  |
 | Belial | 1 | Built | Belial |  |
-| Assault Intercessors | 15 | Built | Assault Intercessors | Three squads of 5; painted states to confirm |
 | Intercessors | 15 | Built | Intercessors | Three squads of 5; painted states to confirm |
 | Aggressors | 6 | Built | Aggressors | State to confirm |
 | Assault Intercessors with Jump Packs | 5 | Built | Assault Intercessors with Jump Packs | State to confirm |
