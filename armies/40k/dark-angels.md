@@ -4,9 +4,9 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 2 | 11 |
-| Built | 24 | 67 |
+| Built | 23 | 66 |
 | Primed | 5 | 12 |
-| Painted | 4 | 19 |
+| Painted | 5 | 20 |
 | Not set | 0 | 0 |
 | **Total** | **35** | **109** |
 
@@ -27,7 +27,6 @@
 | Librarian | 1 | Built | Librarian | Power armour on foot |
 | Captain in Terminator Armour | 1 | Built | Leviathan (Space Marine half) |  |
 | Librarian in Terminator Armour | 1 | Built | Leviathan (Space Marine half) |  |
-| Lieutenant with Combi-weapon | 1 | Built | Leviathan (Space Marine half) |  |
 | Apothecary Biologis | 1 | Built | Leviathan (Space Marine half) |  |
 | Sternguard Veteran Squad | 5 | Built | Leviathan (Space Marine half) | Kevin has 5 left |
 | Infernus Squad | 10 | Built | Leviathan (Space Marine half) |  |
@@ -48,4 +47,5 @@
 | Deathwing Knights | 5 | Painted | Deathwing Knights |  |
 | Hellblasters | 10 | Painted | Hellblasters |  |
 | Inceptors | 3 | Painted | Inceptors |  |
+| Lieutenant with Combi-weapon | 1 | Painted | Leviathan (Space Marine half) |  |
 | Ballistus Dreadnought | 1 | Painted | Leviathan (Space Marine half) |  |
