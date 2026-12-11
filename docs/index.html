@@ -16,6 +16,9 @@ h3{margin:20px 0 4px;font-size:1.05rem}
 .bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line);margin:10px 0}
 .bar i{display:block;background:var(--c)}
 [hidden]{display:none!important}
+.prio{margin:20px 0;padding:12px;border:2px solid var(--Painted);border-radius:12px}
+.prio h3{margin:0 0 8px}.pitem{margin:8px 0}
+.pbadge{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--Painted);color:#fff;font-size:.75rem}
 .filters{margin:20px 0 8px;padding:12px;border:1px solid var(--line);border-radius:12px}
 .frow{margin:6px 0}.flabel{display:block;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -36,12 +39,16 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .empty{color:var(--muted)}.extra h3{color:var(--muted)}
 footer{margin-top:48px;color:var(--muted);font-size:.85rem}
 </style></head><body><main><h1>Pile of potential</h1>
-<p class="sub">128 units, 578 models across 21 armies. 67 of 578 models painted.</p>
+<p class="sub">128 units, 578 models across 22 armies. 67 of 578 models painted.</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>298</b>Unbuilt<br><span>58 units</span></div><div class="card" style="--c:var(--Built)"><b>139</b>Built<br><span>29 units</span></div><div class="card" style="--c:var(--Primed)"><b>74</b>Primed<br><span>17 units</span></div><div class="card" style="--c:var(--Painted)"><b>67</b>Painted<br><span>24 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Unbuilt);width:51.56%" title="Unbuilt: 298 models"></i><i style="--c:var(--Built);width:24.05%" title="Built: 139 models"></i><i style="--c:var(--Primed);width:12.80%" title="Primed: 74 models"></i><i style="--c:var(--Painted);width:11.59%" title="Painted: 67 models"></i></div>
+<div class="prio"><h3>Current priorities</h3>
+<div class="pitem"><b>#1 Fyreslayers: Magmic Fyrd Spearhead</b> <span class="sub">AoS</span><br><span class="sub">Build and paint · due Apr 7, 2027 · For AdeptiCon 2027 (Apr 7-11)</span><br>0 of 16 models painted (16 unbuilt)<div class="bar"><i style="--c:var(--Unbuilt);width:100.00%" title="Unbuilt: 16 models"></i></div></div>
+</div>
 <div class="filters" id="filters">
-<div class="frow"><span class="flabel">Army</span><div class="chips" data-f="army"><button type="button" data-v="all" aria-pressed="true">All armies</button><span class="sys">40k</span><button type="button" data-v="40k-dark-angels" aria-pressed="false">Dark Angels ★</button><button type="button" data-v="40k-chaos-space-marines" aria-pressed="false">Chaos Space Marines</button><button type="button" data-v="40k-drukhari" aria-pressed="false">Drukhari</button><button type="button" data-v="40k-grey-knights" aria-pressed="false">Grey Knights</button><button type="button" data-v="40k-orks" aria-pressed="false">Orks</button><button type="button" data-v="40k-space-wolves" aria-pressed="false">Space Wolves</button><span class="sys">AoS</span><button type="button" data-v="aos-blades-of-khorne" aria-pressed="false">Blades of Khorne</button><button type="button" data-v="aos-cities-of-sigmar" aria-pressed="false">Cities of Sigmar</button><button type="button" data-v="aos-daughters-of-khaine" aria-pressed="false">Daughters of Khaine ♡</button><button type="button" data-v="aos-fyreslayers" aria-pressed="false">Fyreslayers</button><button type="button" data-v="aos-gloomspite-gitz" aria-pressed="false">Gloomspite Gitz</button><button type="button" data-v="aos-kruleboyz" aria-pressed="false">Kruleboyz</button><button type="button" data-v="aos-lumineth-realm-lords" aria-pressed="false">Lumineth Realm-lords</button><button type="button" data-v="aos-maggotkin-of-nurgle" aria-pressed="false">Maggotkin of Nurgle</button><button type="button" data-v="aos-skaven" aria-pressed="false">Skaven</button><button type="button" data-v="aos-stormcast-eternals" aria-pressed="false">Stormcast Eternals</button><span class="sys">Kill Team</span><button type="button" data-v="kill-team-angels-of-death" aria-pressed="false">Angels of Death</button><button type="button" data-v="kill-team-kommandos" aria-pressed="false">Kommandos</button><button type="button" data-v="kill-team-mandrakes" aria-pressed="false">Mandrakes</button><button type="button" data-v="kill-team-veteran-guardsmen" aria-pressed="false">Veteran Guardsmen</button><span class="sys">Warcry</span><button type="button" data-v="warcry-lumineth-realm-lords" aria-pressed="false">Lumineth Realm-lords</button></div></div>
+<div class="frow"><span class="flabel">Army</span><div class="chips" data-f="army"><button type="button" data-v="all" aria-pressed="true">All armies</button><span class="sys">40k</span><button type="button" data-v="40k-dark-angels" aria-pressed="false">Dark Angels ★</button><button type="button" data-v="40k-chaos-space-marines" aria-pressed="false">Chaos Space Marines</button><button type="button" data-v="40k-drukhari" aria-pressed="false">Drukhari</button><button type="button" data-v="40k-grey-knights" aria-pressed="false">Grey Knights</button><button type="button" data-v="40k-necrons" aria-pressed="false">Necrons</button><button type="button" data-v="40k-orks" aria-pressed="false">Orks</button><button type="button" data-v="40k-space-wolves" aria-pressed="false">Space Wolves</button><span class="sys">AoS</span><button type="button" data-v="aos-blades-of-khorne" aria-pressed="false">Blades of Khorne</button><button type="button" data-v="aos-cities-of-sigmar" aria-pressed="false">Cities of Sigmar</button><button type="button" data-v="aos-daughters-of-khaine" aria-pressed="false">Daughters of Khaine ♡</button><button type="button" data-v="aos-fyreslayers" aria-pressed="false">Fyreslayers</button><button type="button" data-v="aos-gloomspite-gitz" aria-pressed="false">Gloomspite Gitz</button><button type="button" data-v="aos-kruleboyz" aria-pressed="false">Kruleboyz</button><button type="button" data-v="aos-lumineth-realm-lords" aria-pressed="false">Lumineth Realm-lords</button><button type="button" data-v="aos-maggotkin-of-nurgle" aria-pressed="false">Maggotkin of Nurgle</button><button type="button" data-v="aos-skaven" aria-pressed="false">Skaven</button><button type="button" data-v="aos-stormcast-eternals" aria-pressed="false">Stormcast Eternals</button><span class="sys">Kill Team</span><button type="button" data-v="kill-team-angels-of-death" aria-pressed="false">Angels of Death</button><button type="button" data-v="kill-team-kommandos" aria-pressed="false">Kommandos</button><button type="button" data-v="kill-team-mandrakes" aria-pressed="false">Mandrakes</button><button type="button" data-v="kill-team-veteran-guardsmen" aria-pressed="false">Veteran Guardsmen</button><span class="sys">Warcry</span><button type="button" data-v="warcry-lumineth-realm-lords" aria-pressed="false">Lumineth Realm-lords</button></div></div>
 <div class="frow"><span class="flabel">State</span><div class="chips" data-f="state"><button type="button" data-v="all" aria-pressed="true">All states</button><button type="button" data-v="unbuilt" aria-pressed="false"><span class="dot" style="--c:var(--Unbuilt)"></span>Unbuilt</button><button type="button" data-v="built" aria-pressed="false"><span class="dot" style="--c:var(--Built)"></span>Built</button><button type="button" data-v="primed" aria-pressed="false"><span class="dot" style="--c:var(--Primed)"></span>Primed</button><button type="button" data-v="painted" aria-pressed="false"><span class="dot" style="--c:var(--Painted)"></span>Painted</button></div></div>
+<div class="frow"><span class="flabel">Show</span><div class="chips" data-f="prio"><button type="button" data-v="all" aria-pressed="true">Everything</button><button type="button" data-v="only" aria-pressed="false">Priorities only</button></div></div>
 <p class="sub" id="showing"></p></div>
 <section id="40k-dark-angels" data-army="40k-dark-angels">
 <h2>Dark Angels<span class="main">Main army</span></h2>
@@ -75,6 +82,10 @@ footer{margin-top:48px;color:var(--muted);font-size:.85rem}
 </section>
 <section id="40k-grey-knights" data-army="40k-grey-knights">
 <h2>Grey Knights</h2>
+<p class="sub">40k · 0 units, 0 models</p>
+<p class="empty">No units logged yet.</p></section>
+<section id="40k-necrons" data-army="40k-necrons">
+<h2>Necrons</h2>
 <p class="sub">40k · 0 units, 0 models</p>
 <p class="empty">No units logged yet.</p></section>
 <section id="40k-orks" data-army="40k-orks">
@@ -134,7 +145,7 @@ footer{margin-top:48px;color:var(--muted);font-size:.85rem}
 <div class="bar"><i style="--c:var(--Unbuilt);width:100.00%" title="Unbuilt: 16 models"></i></div>
 <p class="empty nomatch" hidden>No units in this army match that state.</p>
 <div class="grp group"><h3>Spearhead: Magmic Fyrd</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="1"><td>Auric Runefather on Magmadroth</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td>Spearhead general</td></tr><tr data-state="unbuilt" data-models="1"><td>Auric Runesmiter</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr><tr data-state="unbuilt" data-models="9"><td>Vulkyn Flameseekers</td><td class="n">9</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr><tr data-state="unbuilt" data-models="5"><td>Auric Hearthguard</td><td class="n">5</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr></tbody></table>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="1" data-prio="1"><td>Auric Runefather on Magmadroth <span class="pbadge">#1</span></td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td>Spearhead general</td></tr><tr data-state="unbuilt" data-models="1" data-prio="1"><td>Auric Runesmiter <span class="pbadge">#1</span></td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr><tr data-state="unbuilt" data-models="9" data-prio="1"><td>Vulkyn Flameseekers <span class="pbadge">#1</span></td><td class="n">9</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr><tr data-state="unbuilt" data-models="5" data-prio="1"><td>Auric Hearthguard <span class="pbadge">#1</span></td><td class="n">5</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr></tbody></table>
 </div>
 </section>
 <section id="aos-gloomspite-gitz" data-army="aos-gloomspite-gitz">
@@ -261,11 +272,11 @@ footer{margin-top:48px;color:var(--muted);font-size:.85rem}
 </section>
 <footer>Built from armies.csv and inventory.csv.</footer></main><script>
 (function(){
-  var st={army:'all',state:'all'};
+  var st={army:'all',state:'all',prio:'all'};
   var groups=document.querySelectorAll('#filters .chips');
   function read(){
     var h=new URLSearchParams(location.hash.slice(1));
-    st.army=h.get('army')||'all'; st.state=h.get('state')||'all';
+    st.army=h.get('army')||'all'; st.state=h.get('state')||'all'; st.prio=h.get('prio')||'all';
   }
   function apply(){
     var units=0,models=0;
@@ -278,16 +289,16 @@ footer{margin-top:48px;color:var(--muted);font-size:.85rem}
       var armyOk=st.army==='all'||sec.dataset.army===st.army, vis=0;
       var rows=sec.querySelectorAll('tr[data-state]');
       rows.forEach(function(tr){
-        var ok=armyOk&&(st.state==='all'||tr.dataset.state===st.state);
+        var ok=armyOk&&(st.state==='all'||tr.dataset.state===st.state)&&(st.prio==='all'||tr.dataset.prio);
         tr.hidden=!ok; if(ok){vis++; if(!(st.army==='all'&&tr.dataset.cross)){units++;models+=+tr.dataset.models;}}
       });
       sec.querySelectorAll('.grp').forEach(function(g){g.hidden=!g.querySelector('tr[data-state]:not([hidden])');});
       var nm=sec.querySelector('.nomatch'); if(nm) nm.hidden=!(armyOk&&rows.length&&vis===0);
-      sec.hidden=!armyOk||(st.army==='all'&&st.state!=='all'&&vis===0);
+      sec.hidden=!armyOk||(st.army==='all'&&(st.state!=='all'||st.prio!=='all')&&vis===0);
     });
     var label=document.getElementById('showing');
-    label.textContent=(st.army==='all'&&st.state==='all')?'':'Showing '+units+' units, '+models+' models.';
-    var hash=[]; if(st.army!=='all')hash.push('army='+st.army); if(st.state!=='all')hash.push('state='+st.state);
+    label.textContent=(st.army==='all'&&st.state==='all'&&st.prio==='all')?'':'Showing '+units+' units, '+models+' models.';
+    var hash=[]; if(st.army!=='all')hash.push('army='+st.army); if(st.state!=='all')hash.push('state='+st.state); if(st.prio!=='all')hash.push('prio='+st.prio);
     history.replaceState(null,'',hash.length?'#'+hash.join('&'):location.pathname+location.search);
   }
   groups.forEach(function(g){

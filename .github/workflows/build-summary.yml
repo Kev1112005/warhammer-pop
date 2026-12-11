@@ -6,6 +6,7 @@ on:
     paths:
       - inventory.csv
       - armies.csv
+      - priorities.csv
       - summarize.py
       - .github/workflows/build-summary.yml
   workflow_dispatch:
