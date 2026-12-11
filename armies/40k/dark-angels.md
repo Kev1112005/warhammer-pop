@@ -4,11 +4,11 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 2 | 11 |
-| Built | 3 | 16 |
+| Built | 9 | 24 |
 | Primed | 5 | 12 |
-| Painted | 2 | 15 |
+| Painted | 3 | 18 |
 | Not set | 0 | 0 |
-| **Total** | **12** | **54** |
+| **Total** | **19** | **65** |
 
 ## Units
 
@@ -19,6 +19,12 @@
 | Captain in Terminator Armour | 1 | Built | Captain in Terminator Armour |  |
 | Deathwing Knights | 5 | Built | Deathwing Knights |  |
 | Deathwing Terminators | 10 | Built | Deathwing Terminators | Two squads |
+| Captain with Relic Shield | 1 | Built | Captain with Relic Shield |  |
+| Lieutenant with Storm Shield | 1 | Built | Lieutenant with Storm Shield | Kevin called it a power shield |
+| Outriders | 3 | Built | Outriders |  |
+| Land Speeder Vengeance | 1 | Built | Land Speeder Vengeance |  |
+| Captain in Gravis Armour | 1 | Built | Captain in Gravis Armour |  |
+| Librarian | 1 | Built | Librarian | Power armour on foot |
 | Land Raider Redeemer | 1 | Primed | Land Raider Redeemer |  |
 | Lion El'Jonson | 1 | Primed | Lion El'Jonson |  |
 | Chaplain in Terminator Armour | 1 | Primed | Chaplain in Terminator Armour | Partially painted |
@@ -26,3 +32,4 @@
 | Ravenwing Black Knights | 3 | Primed | Ravenwing Black Knights |  |
 | Deathwing Knights | 5 | Painted | Deathwing Knights |  |
 | Hellblasters | 10 | Painted | Hellblasters |  |
+| Inceptors | 3 | Painted | Inceptors |  |
