@@ -5,12 +5,12 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 32 | 176 |
+| Unbuilt | 41 | 210 |
 | Built | 6 | 24 |
 | Primed | 8 | 44 |
 | Painted | 8 | 26 |
 | Not set | 0 | 0 |
-| **Total** | **54** | **270** |
+| **Total** | **63** | **304** |
 
 ## By army
 
@@ -21,7 +21,7 @@
 | 40k | [Drukhari](armies/40k/drukhari.md) | 0 | 0 | 0 | 0 | 0 | 0 |
 | 40k | [Grey Knights](armies/40k/grey-knights.md) | 0 | 0 | 0 | 0 | 0 | 0 |
 | 40k | [Orks](armies/40k/orks.md) | 0 | 0 | 0 | 0 | 0 | 0 |
-| 40k | [Space Wolves](armies/40k/space-wolves.md) | 0 | 0 | 0 | 0 | 0 | 0 |
+| 40k | [Space Wolves](armies/40k/space-wolves.md) | 34 | 0 | 0 | 0 | 0 | 34 |
 | AoS | [Blades of Khorne](armies/aos/blades-of-khorne.md) | 13 | 11 | 0 | 0 | 0 | 24 |
 | AoS | [Cities of Sigmar](armies/aos/cities-of-sigmar.md) | 18 | 0 | 0 | 0 | 0 | 18 |
 | AoS | [Fyreslayers](armies/aos/fyreslayers.md) | 16 | 0 | 0 | 0 | 0 | 16 |
