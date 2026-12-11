@@ -4,9 +4,9 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 2 | 11 |
-| Built | 19 | 51 |
-| Primed | 6 | 22 |
-| Painted | 7 | 26 |
+| Built | 16 | 44 |
+| Primed | 8 | 28 |
+| Painted | 8 | 27 |
 | Not set | 0 | 0 |
 | **Total** | **34** | **110** |
 
@@ -29,22 +29,22 @@
 | Infernus Squad | 10 | Built | Leviathan (Space Marine half) |  |
 | Captain with Relic Shield | 1 | Built | Indomitus (Space Marine half) |  |
 | Lieutenant with Storm Shield | 1 | Built | Indomitus (Space Marine half) |  |
-| Chaplain | 1 | Built | Indomitus (Space Marine half) |  |
 | Judiciar | 1 | Built | Indomitus (Space Marine half) |  |
 | Bladeguard Ancient | 1 | Built | Indomitus (Space Marine half) |  |
-| Bladeguard Veteran Squad | 3 | Built | Indomitus (Space Marine half) |  |
 | Outrider Squad | 3 | Built | Indomitus (Space Marine half) |  |
-| Bladeguard Veterans | 3 | Built | Bladeguard Veteran Squad | Extra to the Indomitus box; state not confirmed yet |
 | Land Raider Redeemer | 1 | Primed | Land Raider Redeemer |  |
 | Lion El'Jonson | 1 | Primed | Lion El'Jonson |  |
 | Chaplain in Terminator Armour | 1 | Primed | Chaplain in Terminator Armour | Partially painted |
 | Inner Circle Companions | 6 | Primed | Inner Circle Companions |  |
 | Ravenwing Black Knights | 3 | Primed | Ravenwing Black Knights |  |
+| Bladeguard Veteran Squad | 3 | Primed | Indomitus (Space Marine half) |  |
 | Assault Intercessor Squad | 10 | Primed | Indomitus (Space Marine half) |  |
+| Bladeguard Veterans | 3 | Primed | Bladeguard Veteran Squad | Extra to the Indomitus box |
 | Deathwing Knights | 5 | Painted | Deathwing Knights |  |
 | Hellblasters | 10 | Painted | Hellblasters |  |
 | Inceptors | 3 | Painted | Inceptors |  |
 | Lieutenant with Combi-weapon | 1 | Painted | Leviathan (Space Marine half) |  |
 | Ballistus Dreadnought | 1 | Painted | Leviathan (Space Marine half) |  |
+| Chaplain | 1 | Painted | Indomitus (Space Marine half) | Tournament-ready paint |
 | Eradicator Squad | 3 | Painted | Indomitus (Space Marine half) |  |
 | Bladeguard Veterans | 3 | Painted | Bladeguard Veteran Squad | Extra to the Indomitus box |
