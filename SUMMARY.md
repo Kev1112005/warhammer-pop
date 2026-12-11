@@ -24,6 +24,7 @@
 | 40k | [Space Wolves](armies/40k/space-wolves.md) | 34 | 0 | 0 | 0 | 0 | 34 |
 | AoS | [Blades of Khorne](armies/aos/blades-of-khorne.md) | 13 | 11 | 0 | 0 | 0 | 24 |
 | AoS | [Cities of Sigmar](armies/aos/cities-of-sigmar.md) | 18 | 0 | 0 | 0 | 0 | 18 |
+| AoS | [Daughters of Khaine (Kevin's wife, not in totals)](armies/aos/daughters-of-khaine.md) | 0 | 0 | 21 | 0 | 0 | 21 |
 | AoS | [Fyreslayers](armies/aos/fyreslayers.md) | 16 | 0 | 0 | 0 | 0 | 16 |
 | AoS | [Gloomspite Gitz](armies/aos/gloomspite-gitz.md) | 34 | 0 | 0 | 0 | 0 | 34 |
 | AoS | [Kruleboyz](armies/aos/kruleboyz.md) | 24 | 0 | 0 | 15 | 0 | 39 |
@@ -38,3 +39,4 @@
 | Warcry | [Lumineth Realm-lords](armies/warcry/lumineth-realm-lords.md) | 10 | 0 | 0 | 0 | 0 | 10 |
 
 State columns count models.
+Armies marked "not in totals" belong to someone else and are left out of Everything above.

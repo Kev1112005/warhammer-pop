@@ -28,6 +28,7 @@ Every army I collect, one row each, so an army shows up even before any units ar
 | `army`        | Army name, spelled the same as in inventory.csv |
 | `main`        | `yes` for my main army (listed first, marked)   |
 | `notes`       | Anything else                                   |
+| `owner`       | Optional. Whose models these are if not yours (for example `Kevin's wife`). That army shows on the pages but stays out of the overall totals. |
 
 ## inventory.csv
 

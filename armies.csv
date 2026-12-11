@@ -1,4 +1,4 @@
-game_system,army,main,notes
+game_system,army,main,notes,owner
 40k,Dark Angels,yes,Main army
 40k,Chaos Space Marines,,
 40k,Space Wolves,,
@@ -19,3 +19,4 @@ Kill Team,Angels of Death,,From the 2024 Kill Team Starter Set
 Kill Team,Kommandos,,From Kill Team: Octarius; also counts toward 40k Orks
 Kill Team,Veteran Guardsmen,,From Kill Team: Octarius
 Kill Team,Mandrakes,,Also counts toward 40k Drukhari
+AoS,Daughters of Khaine,,"Kevin's wife's Spearhead, not his",Kevin's wife

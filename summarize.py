@@ -53,7 +53,7 @@ def read_armies(problems):
             armies[(system, army)] = {
                 "system": system, "army": army,
                 "main": clean(row, "main").lower() in ("yes", "y", "true", "1", "main"),
-                "notes": clean(row, "notes"), "units": [],
+                "notes": clean(row, "notes"), "owner": clean(row, "owner"), "units": [],
             }
     return armies
 
@@ -112,7 +112,7 @@ def load():
     units = merge(read_inventory(problems))
     def home(system, army):
         if (system, army) not in armies:
-            armies[(system, army)] = {"system": system, "army": army, "main": False, "notes": "", "units": []}
+            armies[(system, army)] = {"system": system, "army": army, "main": False, "notes": "", "owner": "", "units": []}
         return armies[(system, army)]["units"]
 
     for u in units:
@@ -134,8 +134,14 @@ def load():
         if targets:
             where = ", ".join(f"{s}: {a}" for s, a in targets)
             u["notes"] = "; ".join(x for x in (u["notes"], f"Also listed under {where}") if x)
+    # Armies that belong to someone else (owner column) show on the pages but stay out of the overall totals.
+    for a in armies.values():
+        if a["owner"]:
+            for u in a["units"]:
+                u["excluded"] = True
+    totals = [u for u in units if not armies[(u["system"], u["army"])]["owner"]]
     ordered = sorted(armies.values(), key=lambda a: (not a["main"], a["system"].lower(), a["army"].lower()))
-    return units, ordered, problems
+    return totals, ordered, problems
 
 
 # ---------------------------------------------------------------- shared helpers
@@ -173,7 +179,8 @@ def army_path(army) -> str:
 
 
 def title(army) -> str:
-    return f"{army['army']}{' (main army)' if army['main'] else ''}"
+    extra = " (main army)" if army["main"] else f" ({army['owner']}, not in totals)" if army["owner"] else ""
+    return f"{army['army']}{extra}"
 
 
 # ---------------------------------------------------------------- markdown
@@ -215,7 +222,10 @@ def summary_page(units, armies):
         lines.append(f"| {md(a['system'])} | [{md(title(a))}]({army_path(a)}) | "
                      + " | ".join(str(c[s][1]) for s in ALL_STATES)
                      + f" | {sum(u['models'] for u in a['units'])} |")
-    lines += ["", "State columns count models.", ""]
+    lines += ["", "State columns count models."]
+    if any(a["owner"] for a in armies):
+        lines.append("Armies marked \"not in totals\" belong to someone else and are left out of Everything above.")
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -247,6 +257,7 @@ background:var(--card);color:var(--fg);cursor:pointer;min-height:34px}
 .chips button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .chips button .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
 #showing{margin:8px 0 0}
+.main.other{background:var(--card);color:var(--fg);border:1px solid var(--line)}
 .main{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:.75rem;vertical-align:middle}
 table{width:100%;border-collapse:collapse;margin:6px 0}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -327,7 +338,7 @@ def cards(units) -> str:
 
 def unit_table(us) -> str:
     rows = "".join(
-        f'<tr data-state="{slug(u["state"])}" data-models="{u["models"]}"{' data-cross="1"' if u.get("cross") else ""}><td>{esc(u["unit"])}</td><td class="n">{u["models"]}</td>'
+        f'<tr data-state="{slug(u["state"])}" data-models="{u["models"]}"{' data-cross="1"' if u.get("cross") or u.get("excluded") else ""}><td>{esc(u["unit"])}</td><td class="n">{u["models"]}</td>'
         f'<td><span class="tag{" ns" if u["state"] == NOT_SET else ""}" style="--c:var(--{cvar(u["state"])})">{u["state"]}</span></td>'
         f'<td>{esc(u["box"])}</td><td>{esc(u["notes"])}</td></tr>' for u in sort_units(us))
     return ('<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th>'
@@ -351,7 +362,7 @@ def site_page(units, armies) -> str:
     for system in sorted({a["system"] for a in armies}, key=lambda s: s.lower()):
         army_buttons.append(f'<span class="sys">{esc(system)}</span>')
         army_buttons += [f'<button type="button" data-v="{anchor(a)}" aria-pressed="false">'
-                         f'{esc(a["army"])}{" ★" if a["main"] else ""}</button>'
+                         f'{esc(a["army"])}{" ★" if a["main"] else ""}{" ♡" if a["owner"] else ""}</button>'
                          for a in armies if a["system"] == system]
     present = [s for s in ALL_STATES if c[s][0]]
     state_buttons = ['<button type="button" data-v="all" aria-pressed="true">All states</button>']
@@ -365,7 +376,8 @@ def site_page(units, armies) -> str:
              '<p class="sub" id="showing"></p></div>']
     for a in armies:
         n = sum(u["models"] for u in a["units"])
-        badge = '<span class="main">Main army</span>' if a["main"] else ""
+        badge = ('<span class="main">Main army</span>' if a["main"] else
+                 f'<span class="main other">{esc(a["owner"])} · not in totals</span>' if a["owner"] else "")
         body += [f'<section id="{anchor(a)}" data-army="{anchor(a)}">',
                  f'<h2>{esc(a["army"])}{badge}</h2>',
                  f'<p class="sub">{esc(a["system"])} · {len(a["units"])} units, {n} models</p>']
