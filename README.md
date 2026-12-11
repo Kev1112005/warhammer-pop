@@ -24,7 +24,7 @@ Every army I collect, one row each, so an army shows up even before any units ar
 
 | Column        | What goes in it                                 |
 |---------------|-------------------------------------------------|
-| `game_system` | `40k` or `AoS`                                   |
+| `game_system` | `40k`, `AoS`, `Warcry` or `Kill Team`               |
 | `army`        | Army name, spelled the same as in inventory.csv |
 | `main`        | `yes` for my main army (listed first, marked)   |
 | `notes`       | Anything else                                   |
@@ -35,7 +35,7 @@ One row per unit (or part of a unit):
 
 | Column        | What goes in it                                                        | Example              |
 |---------------|------------------------------------------------------------------------|----------------------|
-| `game_system` | `40k` or `AoS`                                                          | `AoS`                |
+| `game_system` | `40k`, `AoS`, `Warcry` or `Kill Team`                                    | `AoS`                |
 | `army`        | Army it belongs to; this decides its page                               | `Skaven`             |
 | `box`         | The box it came from                                                    | `Skaventide`         |
 | `spearhead`   | AoS only: the Spearhead it counts toward. Blank means an extra model    | `Gnawfeast Clawpack` |

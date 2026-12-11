@@ -9,8 +9,8 @@
 | Built | 27 | 122 |
 | Primed | 17 | 74 |
 | Painted | 24 | 67 |
-| Not set | 0 | 0 |
-| **Total** | **123** | **531** |
+| Not set | 1 | 10 |
+| **Total** | **124** | **541** |
 
 ## By army
 
@@ -31,5 +31,6 @@
 | AoS | [Maggotkin of Nurgle](armies/aos/maggotkin-of-nurgle.md) | 0 | 0 | 18 | 0 | 0 | 18 |
 | AoS | [Skaven](armies/aos/skaven.md) | 50 | 0 | 0 | 0 | 0 | 50 |
 | AoS | [Stormcast Eternals](armies/aos/stormcast-eternals.md) | 21 | 13 | 0 | 11 | 0 | 45 |
+| Warcry | [Lumineth Realm-lords](armies/warcry/lumineth-realm-lords.md) | 0 | 0 | 0 | 0 | 10 | 10 |
 
 State columns count models.
