@@ -5,8 +5,8 @@
 |---|---:|---:|
 | Unbuilt | 2 | 2 |
 | Built | 20 | 84 |
-| Primed | 10 | 35 |
-| Painted | 18 | 56 |
+| Primed | 11 | 38 |
+| Painted | 17 | 53 |
 | Not set | 0 | 0 |
 | **Total** | **50** | **177** |
 
@@ -43,6 +43,7 @@
 | Ravenwing Black Knights | 3 | Primed | Ravenwing Black Knights |  |
 | Bladeguard Veterans | 6 | Primed | Indomitus (Space Marine half) + Extras |  |
 | Assault Intercessors | 10 | Primed | Indomitus (Space Marine half) |  |
+| Eradicators | 3 | Primed | Indomitus (Space Marine half) | Partially painted |
 | Librarian in Phobos Armour | 1 | Primed | Librarian in Phobos Armour |  |
 | Lieutenant | 1 | Primed | Lieutenant |  |
 | Heavy Intercessors | 5 | Primed | Heavy Intercessors |  |
@@ -52,7 +53,6 @@
 | Lieutenant with Combi-weapon | 1 | Painted | Leviathan (Space Marine half) |  |
 | Ballistus Dreadnought | 1 | Painted | Leviathan (Space Marine half) |  |
 | Chaplain | 1 | Painted | Indomitus (Space Marine half) | Tournament-ready paint |
-| Eradicators | 3 | Painted | Indomitus (Space Marine half) |  |
 | Bladeguard Veterans | 3 | Painted | Extras |  |
 | Apothecary | 1 | Painted | Apothecary | Primaris |
 | Azrael | 1 | Painted | Azrael |  |
