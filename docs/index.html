@@ -15,10 +15,16 @@ h3{margin:20px 0 4px;font-size:1.05rem}
 .card b{display:block;font-size:1.4rem}.card span{color:var(--muted);font-size:.85rem}
 .bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line);margin:10px 0}
 .bar i{display:block;background:var(--c)}
-nav{margin:16px 0}nav h3{margin:12px 0 6px;font-size:.9rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-nav div{display:flex;flex-wrap:wrap;gap:8px}
-nav a{padding:5px 12px;border-radius:999px;background:var(--card);color:inherit;text-decoration:none}
-nav a:hover{outline:1px solid var(--line)}
+[hidden]{display:none!important}
+.filters{margin:20px 0 8px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.frow{margin:6px 0}.flabel{display:block;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips .sys{font-size:.75rem;color:var(--muted);margin:0 2px 0 6px}
+.chips button{font:inherit;font-size:.9rem;padding:6px 12px;border-radius:999px;border:1px solid var(--line);
+background:var(--card);color:var(--fg);cursor:pointer;min-height:34px}
+.chips button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.chips button .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
+#showing{margin:8px 0 0}
 .main{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:.75rem;vertical-align:middle}
 table{width:100%;border-collapse:collapse;margin:6px 0}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -32,125 +38,173 @@ footer{margin-top:48px;color:var(--muted);font-size:.85rem}
 <p class="sub">54 units, 270 models across 15 armies. 26 of 270 models painted.</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>176</b>Unbuilt<br><span>32 units</span></div><div class="card" style="--c:var(--Built)"><b>24</b>Built<br><span>6 units</span></div><div class="card" style="--c:var(--Primed)"><b>44</b>Primed<br><span>8 units</span></div><div class="card" style="--c:var(--Painted)"><b>26</b>Painted<br><span>8 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Unbuilt);width:65.19%" title="Unbuilt: 176 models"></i><i style="--c:var(--Built);width:8.89%" title="Built: 24 models"></i><i style="--c:var(--Primed);width:16.30%" title="Primed: 44 models"></i><i style="--c:var(--Painted);width:9.63%" title="Painted: 26 models"></i></div>
-<nav>
-<h3>40k</h3><div><a href="#40k-dark-angels">Dark Angels ★</a><a href="#40k-chaos-space-marines">Chaos Space Marines</a><a href="#40k-drukhari">Drukhari</a><a href="#40k-grey-knights">Grey Knights</a><a href="#40k-orks">Orks</a><a href="#40k-space-wolves">Space Wolves</a></div>
-<h3>AoS</h3><div><a href="#aos-blades-of-khorne">Blades of Khorne</a><a href="#aos-cities-of-sigmar">Cities of Sigmar</a><a href="#aos-fyreslayers">Fyreslayers</a><a href="#aos-gloomspite-gitz">Gloomspite Gitz</a><a href="#aos-kruleboyz">Kruleboyz</a><a href="#aos-lumineth-realm-lords">Lumineth Realm-lords</a><a href="#aos-maggotkin-of-nurgle">Maggotkin of Nurgle</a><a href="#aos-skaven">Skaven</a><a href="#aos-stormcast-eternals">Stormcast Eternals</a></div>
-</nav>
-<section id="40k-dark-angels">
+<div class="filters" id="filters">
+<div class="frow"><span class="flabel">Army</span><div class="chips" data-f="army"><button type="button" data-v="all" aria-pressed="true">All armies</button><span class="sys">40k</span><button type="button" data-v="40k-dark-angels" aria-pressed="false">Dark Angels ★</button><button type="button" data-v="40k-chaos-space-marines" aria-pressed="false">Chaos Space Marines</button><button type="button" data-v="40k-drukhari" aria-pressed="false">Drukhari</button><button type="button" data-v="40k-grey-knights" aria-pressed="false">Grey Knights</button><button type="button" data-v="40k-orks" aria-pressed="false">Orks</button><button type="button" data-v="40k-space-wolves" aria-pressed="false">Space Wolves</button><span class="sys">AoS</span><button type="button" data-v="aos-blades-of-khorne" aria-pressed="false">Blades of Khorne</button><button type="button" data-v="aos-cities-of-sigmar" aria-pressed="false">Cities of Sigmar</button><button type="button" data-v="aos-fyreslayers" aria-pressed="false">Fyreslayers</button><button type="button" data-v="aos-gloomspite-gitz" aria-pressed="false">Gloomspite Gitz</button><button type="button" data-v="aos-kruleboyz" aria-pressed="false">Kruleboyz</button><button type="button" data-v="aos-lumineth-realm-lords" aria-pressed="false">Lumineth Realm-lords</button><button type="button" data-v="aos-maggotkin-of-nurgle" aria-pressed="false">Maggotkin of Nurgle</button><button type="button" data-v="aos-skaven" aria-pressed="false">Skaven</button><button type="button" data-v="aos-stormcast-eternals" aria-pressed="false">Stormcast Eternals</button></div></div>
+<div class="frow"><span class="flabel">State</span><div class="chips" data-f="state"><button type="button" data-v="all" aria-pressed="true">All states</button><button type="button" data-v="unbuilt" aria-pressed="false"><span class="dot" style="--c:var(--Unbuilt)"></span>Unbuilt</button><button type="button" data-v="built" aria-pressed="false"><span class="dot" style="--c:var(--Built)"></span>Built</button><button type="button" data-v="primed" aria-pressed="false"><span class="dot" style="--c:var(--Primed)"></span>Primed</button><button type="button" data-v="painted" aria-pressed="false"><span class="dot" style="--c:var(--Painted)"></span>Painted</button></div></div>
+<p class="sub" id="showing"></p></div>
+<section id="40k-dark-angels" data-army="40k-dark-angels">
 <h2>Dark Angels<span class="main">Main army</span></h2>
 <p class="sub">40k · 0 units, 0 models</p>
 <p class="empty">No units logged yet.</p></section>
-<section id="40k-chaos-space-marines">
+<section id="40k-chaos-space-marines" data-army="40k-chaos-space-marines">
 <h2>Chaos Space Marines</h2>
 <p class="sub">40k · 0 units, 0 models</p>
 <p class="empty">No units logged yet.</p></section>
-<section id="40k-drukhari">
+<section id="40k-drukhari" data-army="40k-drukhari">
 <h2>Drukhari</h2>
 <p class="sub">40k · 0 units, 0 models</p>
 <p class="empty">No units logged yet.</p></section>
-<section id="40k-grey-knights">
+<section id="40k-grey-knights" data-army="40k-grey-knights">
 <h2>Grey Knights</h2>
 <p class="sub">40k · 0 units, 0 models</p>
 <p class="empty">No units logged yet.</p></section>
-<section id="40k-orks">
+<section id="40k-orks" data-army="40k-orks">
 <h2>Orks</h2>
 <p class="sub">40k · 0 units, 0 models</p>
 <p class="empty">No units logged yet.</p></section>
-<section id="40k-space-wolves">
+<section id="40k-space-wolves" data-army="40k-space-wolves">
 <h2>Space Wolves</h2>
 <p class="sub">40k · 0 units, 0 models</p>
 <p class="empty">No units logged yet.</p></section>
-<section id="aos-blades-of-khorne">
+<section id="aos-blades-of-khorne" data-army="aos-blades-of-khorne">
 <h2>Blades of Khorne</h2>
 <p class="sub">AoS · 4 units, 24 models</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>13</b>Unbuilt<br><span>2 units</span></div><div class="card" style="--c:var(--Built)"><b>11</b>Built<br><span>2 units</span></div><div class="card" style="--c:var(--Primed)"><b>0</b>Primed<br><span>0 units</span></div><div class="card" style="--c:var(--Painted)"><b>0</b>Painted<br><span>0 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Unbuilt);width:54.17%" title="Unbuilt: 13 models"></i><i style="--c:var(--Built);width:45.83%" title="Built: 11 models"></i></div>
-<div class="group"><h3>Spearhead: Bloodbound Gore Pilgrims</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Bloodreavers</td><td class="n">10</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Vanguard: Blades of Khorne</td><td>Partially built</td></tr><tr><td>Mighty Skullcrushers</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Vanguard: Blades of Khorne</td><td>Partially built</td></tr><tr><td>Slaughterpriest</td><td class="n">1</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Vanguard: Blades of Khorne</td><td>Spearhead general</td></tr><tr><td>Blood Warriors</td><td class="n">10</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Vanguard: Blades of Khorne</td><td>Two units of 5</td></tr></tbody></table>
+<p class="empty nomatch" hidden>No units in this army match that state.</p>
+<div class="grp group"><h3>Spearhead: Bloodbound Gore Pilgrims</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="10"><td>Bloodreavers</td><td class="n">10</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Vanguard: Blades of Khorne</td><td>Partially built</td></tr><tr data-state="unbuilt" data-models="3"><td>Mighty Skullcrushers</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Vanguard: Blades of Khorne</td><td>Partially built</td></tr><tr data-state="built" data-models="1"><td>Slaughterpriest</td><td class="n">1</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Vanguard: Blades of Khorne</td><td>Spearhead general</td></tr><tr data-state="built" data-models="10"><td>Blood Warriors</td><td class="n">10</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Vanguard: Blades of Khorne</td><td>Two units of 5</td></tr></tbody></table>
 </div>
 </section>
-<section id="aos-cities-of-sigmar">
+<section id="aos-cities-of-sigmar" data-army="aos-cities-of-sigmar">
 <h2>Cities of Sigmar</h2>
 <p class="sub">AoS · 4 units, 18 models</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>18</b>Unbuilt<br><span>4 units</span></div><div class="card" style="--c:var(--Built)"><b>0</b>Built<br><span>0 units</span></div><div class="card" style="--c:var(--Primed)"><b>0</b>Primed<br><span>0 units</span></div><div class="card" style="--c:var(--Painted)"><b>0</b>Painted<br><span>0 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Unbuilt);width:100.00%" title="Unbuilt: 18 models"></i></div>
-<div class="group"><h3>Spearhead: City of Ash (Freeguilds)</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Jorvan Kreel and Thexa</td><td class="n">2</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: City of Ash</td><td>Spearhead general; Thexa is a token</td></tr><tr><td>Mallus Forgepriest</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: City of Ash</td><td></td></tr><tr><td>Freeguild Gallants</td><td class="n">5</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: City of Ash</td><td></td></tr><tr><td>Freeguild Grenadiers</td><td class="n">10</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: City of Ash</td><td>Two units of 5</td></tr></tbody></table>
+<p class="empty nomatch" hidden>No units in this army match that state.</p>
+<div class="grp group"><h3>Spearhead: City of Ash (Freeguilds)</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="2"><td>Jorvan Kreel and Thexa</td><td class="n">2</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: City of Ash</td><td>Spearhead general; Thexa is a token</td></tr><tr data-state="unbuilt" data-models="1"><td>Mallus Forgepriest</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: City of Ash</td><td></td></tr><tr data-state="unbuilt" data-models="5"><td>Freeguild Gallants</td><td class="n">5</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: City of Ash</td><td></td></tr><tr data-state="unbuilt" data-models="10"><td>Freeguild Grenadiers</td><td class="n">10</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: City of Ash</td><td>Two units of 5</td></tr></tbody></table>
 </div>
 </section>
-<section id="aos-fyreslayers">
+<section id="aos-fyreslayers" data-army="aos-fyreslayers">
 <h2>Fyreslayers</h2>
 <p class="sub">AoS · 4 units, 16 models</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>16</b>Unbuilt<br><span>4 units</span></div><div class="card" style="--c:var(--Built)"><b>0</b>Built<br><span>0 units</span></div><div class="card" style="--c:var(--Primed)"><b>0</b>Primed<br><span>0 units</span></div><div class="card" style="--c:var(--Painted)"><b>0</b>Painted<br><span>0 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Unbuilt);width:100.00%" title="Unbuilt: 16 models"></i></div>
-<div class="group"><h3>Spearhead: Magmic Fyrd</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Auric Runefather on Magmadroth</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td>Spearhead general</td></tr><tr><td>Auric Runesmiter</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr><tr><td>Vulkyn Flameseekers</td><td class="n">9</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr><tr><td>Auric Hearthguard</td><td class="n">5</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr></tbody></table>
+<p class="empty nomatch" hidden>No units in this army match that state.</p>
+<div class="grp group"><h3>Spearhead: Magmic Fyrd</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="1"><td>Auric Runefather on Magmadroth</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td>Spearhead general</td></tr><tr data-state="unbuilt" data-models="1"><td>Auric Runesmiter</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr><tr data-state="unbuilt" data-models="9"><td>Vulkyn Flameseekers</td><td class="n">9</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr><tr data-state="unbuilt" data-models="5"><td>Auric Hearthguard</td><td class="n">5</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Magmic Fyrd</td><td></td></tr></tbody></table>
 </div>
 </section>
-<section id="aos-gloomspite-gitz">
+<section id="aos-gloomspite-gitz" data-army="aos-gloomspite-gitz">
 <h2>Gloomspite Gitz</h2>
 <p class="sub">AoS · 4 units, 34 models</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>34</b>Unbuilt<br><span>4 units</span></div><div class="card" style="--c:var(--Built)"><b>0</b>Built<br><span>0 units</span></div><div class="card" style="--c:var(--Primed)"><b>0</b>Primed<br><span>0 units</span></div><div class="card" style="--c:var(--Painted)"><b>0</b>Painted<br><span>0 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Unbuilt);width:100.00%" title="Unbuilt: 34 models"></i></div>
-<div class="group"><h3>Spearhead: Bad Moon Madmob</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Loonboss</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Gloomspite Gitz</td><td>Spearhead general</td></tr><tr><td>Moonclan Stabbas</td><td class="n">20</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Gloomspite Gitz</td><td>Two units of 10</td></tr><tr><td>Squig Hoppers</td><td class="n">10</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Gloomspite Gitz</td><td>Two units of 5</td></tr><tr><td>Rockgut Troggoths</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Gloomspite Gitz</td><td></td></tr></tbody></table>
+<p class="empty nomatch" hidden>No units in this army match that state.</p>
+<div class="grp group"><h3>Spearhead: Bad Moon Madmob</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="1"><td>Loonboss</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Gloomspite Gitz</td><td>Spearhead general</td></tr><tr data-state="unbuilt" data-models="20"><td>Moonclan Stabbas</td><td class="n">20</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Gloomspite Gitz</td><td>Two units of 10</td></tr><tr data-state="unbuilt" data-models="10"><td>Squig Hoppers</td><td class="n">10</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Gloomspite Gitz</td><td>Two units of 5</td></tr><tr data-state="unbuilt" data-models="3"><td>Rockgut Troggoths</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Spearhead: Gloomspite Gitz</td><td></td></tr></tbody></table>
 </div>
 </section>
-<section id="aos-kruleboyz">
+<section id="aos-kruleboyz" data-army="aos-kruleboyz">
 <h2>Kruleboyz</h2>
 <p class="sub">AoS · 7 units, 39 models</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>24</b>Unbuilt<br><span>3 units</span></div><div class="card" style="--c:var(--Built)"><b>0</b>Built<br><span>0 units</span></div><div class="card" style="--c:var(--Primed)"><b>0</b>Primed<br><span>0 units</span></div><div class="card" style="--c:var(--Painted)"><b>15</b>Painted<br><span>4 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Unbuilt);width:61.54%" title="Unbuilt: 24 models"></i><i style="--c:var(--Painted);width:38.46%" title="Painted: 15 models"></i></div>
-<div class="group"><h3>Spearhead: Swampskulka Gang</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Killaboss on Great Gnashtoof</td><td class="n">1</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Dominion</td><td>Spearhead general. The full Spearhead also needs a Beast-skewer Killbow (not in Dominion)</td></tr><tr><td>Murknob with Belcha-banna</td><td class="n">1</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Dominion</td><td></td></tr><tr><td>Gutrippaz</td><td class="n">10</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Dominion</td><td>Two units of 5</td></tr><tr><td>Man-skewer Boltboyz</td><td class="n">3</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Dominion</td><td></td></tr></tbody></table>
+<p class="empty nomatch" hidden>No units in this army match that state.</p>
+<div class="grp group"><h3>Spearhead: Swampskulka Gang</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="painted" data-models="1"><td>Killaboss on Great Gnashtoof</td><td class="n">1</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Dominion</td><td>Spearhead general. The full Spearhead also needs a Beast-skewer Killbow (not in Dominion)</td></tr><tr data-state="painted" data-models="1"><td>Murknob with Belcha-banna</td><td class="n">1</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Dominion</td><td></td></tr><tr data-state="painted" data-models="10"><td>Gutrippaz</td><td class="n">10</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Dominion</td><td>Two units of 5</td></tr><tr data-state="painted" data-models="3"><td>Man-skewer Boltboyz</td><td class="n">3</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Dominion</td><td></td></tr></tbody></table>
 </div>
-<div class="extra"><h3>Other models (not in a Spearhead)</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Hobgrot Slittaz</td><td class="n">20</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr><td>Killaboss with Stab-grot</td><td class="n">2</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr><td>Swampcalla Shaman with Pot-grot</td><td class="n">2</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr></tbody></table>
+<div class="grp extra"><h3>Other models (not in a Spearhead)</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="20"><td>Hobgrot Slittaz</td><td class="n">20</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr data-state="unbuilt" data-models="2"><td>Killaboss with Stab-grot</td><td class="n">2</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr data-state="unbuilt" data-models="2"><td>Swampcalla Shaman with Pot-grot</td><td class="n">2</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr></tbody></table>
 </div>
 </section>
-<section id="aos-lumineth-realm-lords">
+<section id="aos-lumineth-realm-lords" data-army="aos-lumineth-realm-lords">
 <h2>Lumineth Realm-lords</h2>
 <p class="sub">AoS · 4 units, 26 models</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>0</b>Unbuilt<br><span>0 units</span></div><div class="card" style="--c:var(--Built)"><b>0</b>Built<br><span>0 units</span></div><div class="card" style="--c:var(--Primed)"><b>26</b>Primed<br><span>4 units</span></div><div class="card" style="--c:var(--Painted)"><b>0</b>Painted<br><span>0 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Primed);width:100.00%" title="Primed: 26 models"></i></div>
-<div class="group"><h3>Spearhead: Glittering Phalanx</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Scinari Cathallar</td><td class="n">1</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Lumineth Realm-lords</td><td>Spearhead general; partially painted</td></tr><tr><td>Vanari Bladelords</td><td class="n">5</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Lumineth Realm-lords</td><td>Partially painted</td></tr><tr><td>Vanari Auralan Wardens</td><td class="n">10</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Lumineth Realm-lords</td><td>Partially painted</td></tr><tr><td>Vanari Auralan Sentinels</td><td class="n">10</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Lumineth Realm-lords</td><td>Partially painted</td></tr></tbody></table>
+<p class="empty nomatch" hidden>No units in this army match that state.</p>
+<div class="grp group"><h3>Spearhead: Glittering Phalanx</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="primed" data-models="1"><td>Scinari Cathallar</td><td class="n">1</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Lumineth Realm-lords</td><td>Spearhead general; partially painted</td></tr><tr data-state="primed" data-models="5"><td>Vanari Bladelords</td><td class="n">5</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Lumineth Realm-lords</td><td>Partially painted</td></tr><tr data-state="primed" data-models="10"><td>Vanari Auralan Wardens</td><td class="n">10</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Lumineth Realm-lords</td><td>Partially painted</td></tr><tr data-state="primed" data-models="10"><td>Vanari Auralan Sentinels</td><td class="n">10</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Lumineth Realm-lords</td><td>Partially painted</td></tr></tbody></table>
 </div>
 </section>
-<section id="aos-maggotkin-of-nurgle">
+<section id="aos-maggotkin-of-nurgle" data-army="aos-maggotkin-of-nurgle">
 <h2>Maggotkin of Nurgle</h2>
 <p class="sub">AoS · 4 units, 18 models</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>0</b>Unbuilt<br><span>0 units</span></div><div class="card" style="--c:var(--Built)"><b>0</b>Built<br><span>0 units</span></div><div class="card" style="--c:var(--Primed)"><b>18</b>Primed<br><span>4 units</span></div><div class="card" style="--c:var(--Painted)"><b>0</b>Painted<br><span>0 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Primed);width:100.00%" title="Primed: 18 models"></i></div>
-<div class="group"><h3>Spearhead: Bleak Host</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Spoilpox Scrivener</td><td class="n">1</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Maggotkin of Nurgle</td><td>Spearhead general</td></tr><tr><td>Pusgoyle Blightlords</td><td class="n">2</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Maggotkin of Nurgle</td><td>Two units of 1</td></tr><tr><td>Putrid Blightkings</td><td class="n">5</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Maggotkin of Nurgle</td><td></td></tr><tr><td>Plaguebearers</td><td class="n">10</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Maggotkin of Nurgle</td><td>Two units of 5</td></tr></tbody></table>
+<p class="empty nomatch" hidden>No units in this army match that state.</p>
+<div class="grp group"><h3>Spearhead: Bleak Host</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="primed" data-models="1"><td>Spoilpox Scrivener</td><td class="n">1</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Maggotkin of Nurgle</td><td>Spearhead general</td></tr><tr data-state="primed" data-models="2"><td>Pusgoyle Blightlords</td><td class="n">2</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Maggotkin of Nurgle</td><td>Two units of 1</td></tr><tr data-state="primed" data-models="5"><td>Putrid Blightkings</td><td class="n">5</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Maggotkin of Nurgle</td><td></td></tr><tr data-state="primed" data-models="10"><td>Plaguebearers</td><td class="n">10</td><td><span class="tag" style="--c:var(--Primed)">Primed</span></td><td>Spearhead: Maggotkin of Nurgle</td><td>Two units of 5</td></tr></tbody></table>
 </div>
 </section>
-<section id="aos-skaven">
+<section id="aos-skaven" data-army="aos-skaven">
 <h2>Skaven</h2>
 <p class="sub">AoS · 8 units, 50 models</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>50</b>Unbuilt<br><span>8 units</span></div><div class="card" style="--c:var(--Built)"><b>0</b>Built<br><span>0 units</span></div><div class="card" style="--c:var(--Primed)"><b>0</b>Primed<br><span>0 units</span></div><div class="card" style="--c:var(--Painted)"><b>0</b>Painted<br><span>0 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Unbuilt);width:100.00%" title="Unbuilt: 50 models"></i></div>
-<div class="group"><h3>Spearhead: Gnawfeast Clawpack</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Clawlord on Gnaw-beast</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td>Spearhead general</td></tr><tr><td>Grey Seer</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td></td></tr><tr><td>Warlock Engineer</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td></td></tr><tr><td>Clanrats</td><td class="n">20</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td>Two units of 10; the Spearhead uses 20 of the box&#x27;s 40</td></tr><tr><td>Rat Ogors</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td></td></tr></tbody></table>
+<p class="empty nomatch" hidden>No units in this army match that state.</p>
+<div class="grp group"><h3>Spearhead: Gnawfeast Clawpack</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="1"><td>Clawlord on Gnaw-beast</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td>Spearhead general</td></tr><tr data-state="unbuilt" data-models="1"><td>Grey Seer</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td></td></tr><tr data-state="unbuilt" data-models="1"><td>Warlock Engineer</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td></td></tr><tr data-state="unbuilt" data-models="20"><td>Clanrats</td><td class="n">20</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td>Two units of 10; the Spearhead uses 20 of the box&#x27;s 40</td></tr><tr data-state="unbuilt" data-models="3"><td>Rat Ogors</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td></td></tr></tbody></table>
 </div>
-<div class="extra"><h3>Other models (not in a Spearhead)</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Clanrats</td><td class="n">20</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td>Other 20 of the box&#x27;s 40</td></tr><tr><td>Warplock Jezzails</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td></td></tr><tr><td>Ratling Warpblaster</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td></td></tr></tbody></table>
+<div class="grp extra"><h3>Other models (not in a Spearhead)</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="20"><td>Clanrats</td><td class="n">20</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td>Other 20 of the box&#x27;s 40</td></tr><tr data-state="unbuilt" data-models="3"><td>Warplock Jezzails</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td></td></tr><tr data-state="unbuilt" data-models="1"><td>Ratling Warpblaster</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Skaventide</td><td></td></tr></tbody></table>
 </div>
 </section>
-<section id="aos-stormcast-eternals">
+<section id="aos-stormcast-eternals" data-army="aos-stormcast-eternals">
 <h2>Stormcast Eternals</h2>
 <p class="sub">AoS · 15 units, 45 models</p>
 <div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>21</b>Unbuilt<br><span>7 units</span></div><div class="card" style="--c:var(--Built)"><b>13</b>Built<br><span>4 units</span></div><div class="card" style="--c:var(--Primed)"><b>0</b>Primed<br><span>0 units</span></div><div class="card" style="--c:var(--Painted)"><b>11</b>Painted<br><span>4 units</span></div><div class="card" style="--c:var(--NotSet)"><b>0</b>Not set<br><span>0 units</span></div></div>
 <div class="bar"><i style="--c:var(--Unbuilt);width:46.67%" title="Unbuilt: 21 models"></i><i style="--c:var(--Built);width:28.89%" title="Built: 13 models"></i><i style="--c:var(--Painted);width:24.44%" title="Painted: 11 models"></i></div>
-<div class="group"><h3>Spearhead: Vigilant Brotherhood</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Lord-Vigilant on Gryph-stalker</td><td class="n">1</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Skaventide</td><td>Spearhead general</td></tr><tr><td>Lord-Veritant with Gryph-crow</td><td class="n">2</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Skaventide</td><td></td></tr><tr><td>Prosecutors</td><td class="n">3</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Skaventide</td><td></td></tr><tr><td>Liberators</td><td class="n">5</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Skaventide</td><td>The Spearhead uses 5 of the box&#x27;s 10 Liberators</td></tr></tbody></table>
+<p class="empty nomatch" hidden>No units in this army match that state.</p>
+<div class="grp group"><h3>Spearhead: Vigilant Brotherhood</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="painted" data-models="1"><td>Lord-Vigilant on Gryph-stalker</td><td class="n">1</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Skaventide</td><td>Spearhead general</td></tr><tr data-state="painted" data-models="2"><td>Lord-Veritant with Gryph-crow</td><td class="n">2</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Skaventide</td><td></td></tr><tr data-state="painted" data-models="3"><td>Prosecutors</td><td class="n">3</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Skaventide</td><td></td></tr><tr data-state="painted" data-models="5"><td>Liberators</td><td class="n">5</td><td><span class="tag" style="--c:var(--Painted)">Painted</span></td><td>Skaventide</td><td>The Spearhead uses 5 of the box&#x27;s 10 Liberators</td></tr></tbody></table>
 </div>
-<div class="group"><h3>Spearhead: Yndrasta&#x27;s Spearhead</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Yndrasta, the Celestial Spear</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td>Spearhead general. The full Spearhead also needs 2 units of 5 Vanquishers and a Stormstrike Chariot (not in Dominion)</td></tr><tr><td>Knight-Vexillor</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr><td>Annihilators</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr></tbody></table>
+<div class="grp group"><h3>Spearhead: Yndrasta&#x27;s Spearhead</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="1"><td>Yndrasta, the Celestial Spear</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td>Spearhead general. The full Spearhead also needs 2 units of 5 Vanquishers and a Stormstrike Chariot (not in Dominion)</td></tr><tr data-state="unbuilt" data-models="1"><td>Knight-Vexillor</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr data-state="unbuilt" data-models="3"><td>Annihilators</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr></tbody></table>
 </div>
-<div class="extra"><h3>Other models (not in a Spearhead)</h3>
-<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr><td>Vindictors</td><td class="n">10</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr><td>Praetors</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr><td>Knight-Arcanum</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr><td>Lord-Imperant with Gryph-hound</td><td class="n">2</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr><td>Liberators</td><td class="n">5</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Skaventide</td><td>Other 5 of the box&#x27;s 10</td></tr><tr><td>Lord-Terminos with Memorian</td><td class="n">2</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Skaventide</td><td></td></tr><tr><td>Knight-Questor</td><td class="n">1</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Skaventide</td><td></td></tr><tr><td>Reclusians with 2 Memorians</td><td class="n">5</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Skaventide</td><td></td></tr></tbody></table>
+<div class="grp extra"><h3>Other models (not in a Spearhead)</h3>
+<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th></tr></thead><tbody><tr data-state="unbuilt" data-models="10"><td>Vindictors</td><td class="n">10</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr data-state="unbuilt" data-models="3"><td>Praetors</td><td class="n">3</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr data-state="unbuilt" data-models="1"><td>Knight-Arcanum</td><td class="n">1</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr data-state="unbuilt" data-models="2"><td>Lord-Imperant with Gryph-hound</td><td class="n">2</td><td><span class="tag" style="--c:var(--Unbuilt)">Unbuilt</span></td><td>Dominion</td><td></td></tr><tr data-state="built" data-models="5"><td>Liberators</td><td class="n">5</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Skaventide</td><td>Other 5 of the box&#x27;s 10</td></tr><tr data-state="built" data-models="2"><td>Lord-Terminos with Memorian</td><td class="n">2</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Skaventide</td><td></td></tr><tr data-state="built" data-models="1"><td>Knight-Questor</td><td class="n">1</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Skaventide</td><td></td></tr><tr data-state="built" data-models="5"><td>Reclusians with 2 Memorians</td><td class="n">5</td><td><span class="tag" style="--c:var(--Built)">Built</span></td><td>Skaventide</td><td></td></tr></tbody></table>
 </div>
 </section>
-<footer>Built from armies.csv and inventory.csv.</footer></main></body></html>
+<footer>Built from armies.csv and inventory.csv.</footer></main><script>
+(function(){
+  var st={army:'all',state:'all'};
+  var groups=document.querySelectorAll('#filters .chips');
+  function read(){
+    var h=new URLSearchParams(location.hash.slice(1));
+    st.army=h.get('army')||'all'; st.state=h.get('state')||'all';
+  }
+  function apply(){
+    var units=0,models=0;
+    groups.forEach(function(g){
+      var key=g.dataset.f, found=false;
+      g.querySelectorAll('button').forEach(function(b){var on=b.dataset.v===st[key]; if(on)found=true; b.setAttribute('aria-pressed',on);});
+      if(!found){st[key]='all'; g.querySelector('button[data-v="all"]').setAttribute('aria-pressed','true');}
+    });
+    document.querySelectorAll('section[data-army]').forEach(function(sec){
+      var armyOk=st.army==='all'||sec.dataset.army===st.army, vis=0;
+      var rows=sec.querySelectorAll('tr[data-state]');
+      rows.forEach(function(tr){
+        var ok=armyOk&&(st.state==='all'||tr.dataset.state===st.state);
+        tr.hidden=!ok; if(ok){vis++;units++;models+=+tr.dataset.models;}
+      });
+      sec.querySelectorAll('.grp').forEach(function(g){g.hidden=!g.querySelector('tr[data-state]:not([hidden])');});
+      var nm=sec.querySelector('.nomatch'); if(nm) nm.hidden=!(armyOk&&rows.length&&vis===0);
+      sec.hidden=!armyOk||(st.army==='all'&&st.state!=='all'&&vis===0);
+    });
+    var label=document.getElementById('showing');
+    label.textContent=(st.army==='all'&&st.state==='all')?'':'Showing '+units+' units, '+models+' models.';
+    var hash=[]; if(st.army!=='all')hash.push('army='+st.army); if(st.state!=='all')hash.push('state='+st.state);
+    history.replaceState(null,'',hash.length?'#'+hash.join('&'):location.pathname+location.search);
+  }
+  groups.forEach(function(g){
+    g.addEventListener('click',function(e){
+      var b=e.target.closest('button'); if(!b)return;
+      st[g.dataset.f]=b.dataset.v; apply();
+    });
+  });
+  read(); apply();
+})();
+</script></body></html>

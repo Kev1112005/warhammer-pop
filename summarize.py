@@ -198,10 +198,16 @@ h3{margin:20px 0 4px;font-size:1.05rem}
 .card b{display:block;font-size:1.4rem}.card span{color:var(--muted);font-size:.85rem}
 .bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line);margin:10px 0}
 .bar i{display:block;background:var(--c)}
-nav{margin:16px 0}nav h3{margin:12px 0 6px;font-size:.9rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-nav div{display:flex;flex-wrap:wrap;gap:8px}
-nav a{padding:5px 12px;border-radius:999px;background:var(--card);color:inherit;text-decoration:none}
-nav a:hover{outline:1px solid var(--line)}
+[hidden]{display:none!important}
+.filters{margin:20px 0 8px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.frow{margin:6px 0}.flabel{display:block;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips .sys{font-size:.75rem;color:var(--muted);margin:0 2px 0 6px}
+.chips button{font:inherit;font-size:.9rem;padding:6px 12px;border-radius:999px;border:1px solid var(--line);
+background:var(--card);color:var(--fg);cursor:pointer;min-height:34px}
+.chips button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.chips button .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
+#showing{margin:8px 0 0}
 .main{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:.75rem;vertical-align:middle}
 table{width:100%;border-collapse:collapse;margin:6px 0}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -211,6 +217,48 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .tag.ns{color:var(--fg)}
 .empty{color:var(--muted)}.extra h3{color:var(--muted)}
 footer{margin-top:48px;color:var(--muted);font-size:.85rem}
+"""
+
+
+JS = """
+(function(){
+  var st={army:'all',state:'all'};
+  var groups=document.querySelectorAll('#filters .chips');
+  function read(){
+    var h=new URLSearchParams(location.hash.slice(1));
+    st.army=h.get('army')||'all'; st.state=h.get('state')||'all';
+  }
+  function apply(){
+    var units=0,models=0;
+    groups.forEach(function(g){
+      var key=g.dataset.f, found=false;
+      g.querySelectorAll('button').forEach(function(b){var on=b.dataset.v===st[key]; if(on)found=true; b.setAttribute('aria-pressed',on);});
+      if(!found){st[key]='all'; g.querySelector('button[data-v="all"]').setAttribute('aria-pressed','true');}
+    });
+    document.querySelectorAll('section[data-army]').forEach(function(sec){
+      var armyOk=st.army==='all'||sec.dataset.army===st.army, vis=0;
+      var rows=sec.querySelectorAll('tr[data-state]');
+      rows.forEach(function(tr){
+        var ok=armyOk&&(st.state==='all'||tr.dataset.state===st.state);
+        tr.hidden=!ok; if(ok){vis++;units++;models+=+tr.dataset.models;}
+      });
+      sec.querySelectorAll('.grp').forEach(function(g){g.hidden=!g.querySelector('tr[data-state]:not([hidden])');});
+      var nm=sec.querySelector('.nomatch'); if(nm) nm.hidden=!(armyOk&&rows.length&&vis===0);
+      sec.hidden=!armyOk||(st.army==='all'&&st.state!=='all'&&vis===0);
+    });
+    var label=document.getElementById('showing');
+    label.textContent=(st.army==='all'&&st.state==='all')?'':'Showing '+units+' units, '+models+' models.';
+    var hash=[]; if(st.army!=='all')hash.push('army='+st.army); if(st.state!=='all')hash.push('state='+st.state);
+    history.replaceState(null,'',hash.length?'#'+hash.join('&'):location.pathname+location.search);
+  }
+  groups.forEach(function(g){
+    g.addEventListener('click',function(e){
+      var b=e.target.closest('button'); if(!b)return;
+      st[g.dataset.f]=b.dataset.v; apply();
+    });
+  });
+  read(); apply();
+})();
 """
 
 
@@ -240,7 +288,7 @@ def cards(units) -> str:
 
 def unit_table(us) -> str:
     rows = "".join(
-        f'<tr><td>{esc(u["unit"])}</td><td class="n">{u["models"]}</td>'
+        f'<tr data-state="{slug(u["state"])}" data-models="{u["models"]}"><td>{esc(u["unit"])}</td><td class="n">{u["models"]}</td>'
         f'<td><span class="tag{" ns" if u["state"] == NOT_SET else ""}" style="--c:var(--{cvar(u["state"])})">{u["state"]}</span></td>'
         f'<td>{esc(u["box"])}</td><td>{esc(u["notes"])}</td></tr>' for u in sort_units(us))
     return ('<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th>'
@@ -254,39 +302,48 @@ def anchor(army) -> str:
 def site_page(units, armies) -> str:
     total = sum(u["models"] for u in units)
     c = counts(units)
-    known = total - c[NOT_SET][1]
     status = (f"{c['Painted'][1]} of {total} models painted" if total else "Nothing logged yet")
     if c[NOT_SET][1]:
         status += f"; {c[NOT_SET][1]} models have no state set yet"
     body = ["<h1>Pile of potential</h1>",
             f'<p class="sub">{len(units)} units, {total} models across {len(armies)} armies. {esc(status)}.</p>',
             cards(units), bar(units)]
-    nav = ['<nav>']
+    army_buttons = ['<button type="button" data-v="all" aria-pressed="true">All armies</button>']
     for system in sorted({a["system"] for a in armies}, key=lambda s: s.lower()):
-        links = "".join(f'<a href="#{anchor(a)}">{esc(a["army"])}{" ★" if a["main"] else ""}</a>'
-                        for a in armies if a["system"] == system)
-        nav.append(f"<h3>{esc(system)}</h3><div>{links}</div>")
-    nav.append("</nav>")
-    body += nav
+        army_buttons.append(f'<span class="sys">{esc(system)}</span>')
+        army_buttons += [f'<button type="button" data-v="{anchor(a)}" aria-pressed="false">'
+                         f'{esc(a["army"])}{" ★" if a["main"] else ""}</button>'
+                         for a in armies if a["system"] == system]
+    present = [s for s in ALL_STATES if c[s][0]]
+    state_buttons = ['<button type="button" data-v="all" aria-pressed="true">All states</button>']
+    state_buttons += [f'<button type="button" data-v="{slug(s)}" aria-pressed="false">'
+                      f'<span class="dot" style="--c:var(--{cvar(s)})"></span>{s}</button>' for s in present]
+    body += ['<div class="filters" id="filters">',
+             '<div class="frow"><span class="flabel">Army</span><div class="chips" data-f="army">'
+             + "".join(army_buttons) + "</div></div>",
+             '<div class="frow"><span class="flabel">State</span><div class="chips" data-f="state">'
+             + "".join(state_buttons) + "</div></div>",
+             '<p class="sub" id="showing"></p></div>']
     for a in armies:
         n = sum(u["models"] for u in a["units"])
         badge = '<span class="main">Main army</span>' if a["main"] else ""
-        body += [f'<section id="{anchor(a)}">',
+        body += [f'<section id="{anchor(a)}" data-army="{anchor(a)}">',
                  f'<h2>{esc(a["army"])}{badge}</h2>',
                  f'<p class="sub">{esc(a["system"])} · {len(a["units"])} units, {n} models</p>']
         if not a["units"]:
             body += ['<p class="empty">No units logged yet.</p></section>']
             continue
-        body += [cards(a["units"]), bar(a["units"])]
+        body += [cards(a["units"]), bar(a["units"]),
+                 '<p class="empty nomatch" hidden>No units in this army match that state.</p>']
         for heading, us in groups(a):
             extra = heading.startswith("Other")
-            body += [f'<div class="{"extra" if extra else "group"}"><h3>{esc(heading)}</h3>', unit_table(us), "</div>"]
+            body += [f'<div class="grp {"extra" if extra else "group"}"><h3>{esc(heading)}</h3>', unit_table(us), "</div>"]
         body.append("</section>")
     body.append("<footer>Built from armies.csv and inventory.csv.</footer>")
     return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
             f"<title>Pile of potential</title><style>{CSS}</style></head>"
-            "<body><main>" + "\n".join(body) + "</main></body></html>\n")
+            "<body><main>" + "\n".join(body) + f"</main><script>{JS}</script></body></html>\n")
 
 
 # ---------------------------------------------------------------- writing
