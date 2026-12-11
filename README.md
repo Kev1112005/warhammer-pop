@@ -43,6 +43,7 @@ One row per unit (or part of a unit):
 | `model_count` | Number of models                                                        | `20`                 |
 | `state`       | `Unbuilt`, `Built`, `Primed`, `Painted`, or blank for not set           | `Primed`             |
 | `notes`       | Anything else (magnetized, kitbash, colour scheme)                      |                      |
+| `also_in`     | Optional. Another army these same models also count toward, written as `game/army` (several separated by `;`). They show on both pages but count once in the overall totals. | `40k/Orks` |
 
 ```csv
 AoS,Skaven,Skaventide,Gnawfeast Clawpack,Clanrats,20,Primed,Two units of 10

@@ -5,15 +5,15 @@ Ydrilan Riverblades warband
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 0 | 0 |
+| Unbuilt | 1 | 10 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
-| Not set | 1 | 10 |
+| Not set | 0 | 0 |
 | **Total** | **1** | **10** |
 
 ## Units
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Ydrilan Riverblades | 10 | Not set | Ydrilan Riverblades | Warcry warband |
+| Ydrilan Riverblades | 10 | Unbuilt | Ydrilan Riverblades | Warcry warband |

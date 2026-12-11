@@ -82,6 +82,7 @@ def read_inventory(problems):
                 "spearhead": clean(row, "spearhead"),
                 "unit": clean(row, "unit_name"),
                 "models": models, "state": state, "notes": clean(row, "notes"),
+                "also": [t.strip() for t in clean(row, "also_in").split(";") if t.strip()],
             })
     return units
 
@@ -109,11 +110,30 @@ def load():
     problems = []
     armies = read_armies(problems)
     units = merge(read_inventory(problems))
+    def home(system, army):
+        if (system, army) not in armies:
+            armies[(system, army)] = {"system": system, "army": army, "main": False, "notes": "", "units": []}
+        return armies[(system, army)]["units"]
+
     for u in units:
-        key = (u["system"], u["army"])
-        if key not in armies:
-            armies[key] = {"system": u["system"], "army": u["army"], "main": False, "notes": "", "units": []}
-        armies[key]["units"].append(u)
+        home(u["system"], u["army"]).append(u)
+    # Cross-listing: also_in = "40k/Orks" shows the same models in another army.
+    # The copy counts in that army's own totals but never in the overall totals.
+    for u in units:
+        targets = []
+        for t in u["also"]:
+            system, _, army = t.partition("/")
+            if not army.strip():
+                problems.append(f"also_in {t!r} for {u['unit']} should look like 40k/Orks")
+                continue
+            targets.append((system.strip(), army.strip()))
+        for system, army in targets:
+            copy = dict(u, cross=True, spearhead="",
+                        notes="; ".join(x for x in (u["notes"], f"Also listed under {u['system']}: {u['army']}") if x))
+            home(system, army).append(copy)
+        if targets:
+            where = ", ".join(f"{s}: {a}" for s, a in targets)
+            u["notes"] = "; ".join(x for x in (u["notes"], f"Also listed under {where}") if x)
     ordered = sorted(armies.values(), key=lambda a: (not a["main"], a["system"].lower(), a["army"].lower()))
     return units, ordered, problems
 
@@ -259,7 +279,7 @@ JS = """
       var rows=sec.querySelectorAll('tr[data-state]');
       rows.forEach(function(tr){
         var ok=armyOk&&(st.state==='all'||tr.dataset.state===st.state);
-        tr.hidden=!ok; if(ok){vis++;units++;models+=+tr.dataset.models;}
+        tr.hidden=!ok; if(ok){vis++; if(!(st.army==='all'&&tr.dataset.cross)){units++;models+=+tr.dataset.models;}}
       });
       sec.querySelectorAll('.grp').forEach(function(g){g.hidden=!g.querySelector('tr[data-state]:not([hidden])');});
       var nm=sec.querySelector('.nomatch'); if(nm) nm.hidden=!(armyOk&&rows.length&&vis===0);
@@ -307,7 +327,7 @@ def cards(units) -> str:
 
 def unit_table(us) -> str:
     rows = "".join(
-        f'<tr data-state="{slug(u["state"])}" data-models="{u["models"]}"><td>{esc(u["unit"])}</td><td class="n">{u["models"]}</td>'
+        f'<tr data-state="{slug(u["state"])}" data-models="{u["models"]}"{' data-cross="1"' if u.get("cross") else ""}><td>{esc(u["unit"])}</td><td class="n">{u["models"]}</td>'
         f'<td><span class="tag{" ns" if u["state"] == NOT_SET else ""}" style="--c:var(--{cvar(u["state"])})">{u["state"]}</span></td>'
         f'<td>{esc(u["box"])}</td><td>{esc(u["notes"])}</td></tr>' for u in sort_units(us))
     return ('<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th>'
