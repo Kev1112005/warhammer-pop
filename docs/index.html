@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pile of potential</title><style>
+:root{--bg:#fff;--fg:#1d1d1f;--muted:#6e6e73;--line:#e5e5ea;--card:#f6f6f8;
+--Unbuilt:#9a9aa1;--Built:#d9902b;--Primed:#3b82c4;--Painted:#2f9e5b}
+@media (prefers-color-scheme:dark){:root{--bg:#141416;--fg:#f2f2f4;--muted:#a1a1a8;
+--line:#2c2c30;--card:#1d1d20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:960px;margin:0 auto;padding:24px 16px 64px}
+h1{margin:0 0 4px;font-size:1.8rem}h2{margin:40px 0 8px;font-size:1.3rem}
+.sub{color:var(--muted);margin:0 0 24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;border-left:6px solid var(--c)}
+.card b{display:block;font-size:1.6rem}.card span{color:var(--muted);font-size:.9rem}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);margin:12px 0}
+.bar i{display:block;background:var(--c)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+nav a{padding:6px 12px;border-radius:999px;background:var(--card);color:inherit;text-decoration:none}
+nav a:hover{outline:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;margin:8px 0}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;color:#fff;background:var(--c);font-size:.85rem}
+.empty{color:var(--muted)}
+footer{margin-top:48px;color:var(--muted);font-size:.85rem}
+</style></head><body><main><h1>Pile of potential</h1>
+<p class="sub">0 units, 0 models across 0 armies. Nothing logged yet.</p>
+<div class="cards"><div class="card" style="--c:var(--Unbuilt)"><b>0</b>Unbuilt<br><span>0 units</span></div><div class="card" style="--c:var(--Built)"><b>0</b>Built<br><span>0 units</span></div><div class="card" style="--c:var(--Primed)"><b>0</b>Primed<br><span>0 units</span></div><div class="card" style="--c:var(--Painted)"><b>0</b>Painted<br><span>0 units</span></div></div>
+<div class="bar"></div>
+<p class="empty">No units yet. Add rows to inventory.csv.</p>
+<footer>Built from inventory.csv.</footer></main></body></html>

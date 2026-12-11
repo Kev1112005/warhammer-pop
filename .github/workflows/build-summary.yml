@@ -6,10 +6,13 @@ on:
     paths:
       - inventory.csv
       - summarize.py
+      - .github/workflows/build-summary.yml
   workflow_dispatch:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: rebuild-army-pages
@@ -28,14 +31,14 @@ jobs:
           git clone --depth 1 --branch "$GITHUB_REF_NAME" \
             "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
 
-      - name: Rebuild SUMMARY.md and armies/
+      - name: Rebuild SUMMARY.md, armies/ and docs/
         working-directory: repo
         run: python3 summarize.py
 
       - name: Commit if anything changed
         working-directory: repo
         run: |
-          git add -A SUMMARY.md armies
+          git add -A
           if git diff --cached --quiet; then
             echo "Nothing changed."
             exit 0
@@ -45,6 +48,22 @@ jobs:
           git commit -m "Rebuild army pages from inventory.csv"
           git push origin "HEAD:$GITHUB_REF_NAME"
 
+      - name: Package the web page
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: repo/docs
+
       - name: Flag rows that were skipped
         working-directory: repo
         run: python3 summarize.py --check
+
+  deploy:
+    needs: rebuild
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
