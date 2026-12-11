@@ -3,22 +3,21 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 3 | 12 |
-| Built | 20 | 74 |
+| Unbuilt | 2 | 2 |
+| Built | 20 | 79 |
 | Primed | 10 | 35 |
-| Painted | 18 | 56 |
+| Painted | 18 | 61 |
 | Not set | 0 | 0 |
-| **Total** | **51** | **177** |
+| **Total** | **50** | **177** |
 
 ## Units
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
 | Land Raider Crusader | 1 | Unbuilt | Land Raider Crusader |  |
-| Deathwing Knights | 10 | Unbuilt | Deathwing Knights | With swords |
 | Apothecary Biologis | 1 | Unbuilt | Leviathan (Space Marine half) |  |
+| Deathwing Knights | 10 | Built | Deathwing Knights | With swords |
 | Captain in Terminator Armour | 2 | Built | Captain in Terminator Armour + Leviathan (Space Marine half) | One has a power fist |
-| Deathwing Knights | 5 | Built | Deathwing Knights |  |
 | Deathwing Terminators | 10 | Built | Deathwing Terminators | Two squads |
 | Land Speeder Vengeance | 1 | Built | Land Speeder Vengeance |  |
 | Captain in Gravis Armour | 2 | Built | Captain in Gravis Armour |  |
@@ -47,7 +46,7 @@
 | Librarian in Phobos Armour | 1 | Primed | Librarian in Phobos Armour |  |
 | Lieutenant | 1 | Primed | Lieutenant |  |
 | Heavy Intercessors | 5 | Primed | Heavy Intercessors |  |
-| Deathwing Knights | 5 | Painted | Deathwing Knights |  |
+| Deathwing Knights | 10 | Painted | Deathwing Knights | With swords |
 | Hellblasters | 10 | Painted | Hellblasters |  |
 | Inceptors | 3 | Painted | Inceptors |  |
 | Lieutenant with Combi-weapon | 1 | Painted | Leviathan (Space Marine half) |  |
