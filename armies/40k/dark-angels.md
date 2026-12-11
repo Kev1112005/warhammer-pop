@@ -4,11 +4,11 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 3 | 12 |
-| Built | 20 | 74 |
+| Built | 20 | 77 |
 | Primed | 12 | 48 |
 | Painted | 17 | 53 |
 | Not set | 0 | 0 |
-| **Total** | **52** | **187** |
+| **Total** | **52** | **190** |
 
 ## Units
 
@@ -30,7 +30,7 @@
 | Lieutenant with Storm Shield | 1 | Built | Indomitus (Space Marine half) |  |
 | Judiciar | 1 | Built | Indomitus (Space Marine half) |  |
 | Bladeguard Ancient | 1 | Built | Indomitus (Space Marine half) |  |
-| Outriders | 3 | Built | Indomitus (Space Marine half) |  |
+| Outriders | 6 | Built | Indomitus (Space Marine half) + Outriders |  |
 | Belial | 1 | Built | Belial |  |
 | Intercessors | 5 | Built | Intercessors |  |
 | Aggressors | 6 | Built | Aggressors | State to confirm |
