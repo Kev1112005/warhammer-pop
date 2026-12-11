@@ -4,11 +4,11 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 3 | 12 |
-| Built | 20 | 77 |
+| Built | 20 | 72 |
 | Primed | 12 | 48 |
 | Painted | 17 | 53 |
 | Not set | 0 | 0 |
-| **Total** | **52** | **190** |
+| **Total** | **52** | **185** |
 
 ## Units
 
@@ -25,7 +25,7 @@
 | Librarian | 1 | Built | Librarian | Power armour on foot |
 | Librarian in Terminator Armour | 1 | Built | Leviathan (Space Marine half) |  |
 | Sternguard Veterans | 5 | Built | Leviathan (Space Marine half) | Kevin has 5 left |
-| Infernus Marines | 10 | Built | Leviathan (Space Marine half) |  |
+| Infernus Marines | 5 | Built | Leviathan (Space Marine half) |  |
 | Captain with Relic Shield | 1 | Built | Indomitus (Space Marine half) |  |
 | Lieutenant with Storm Shield | 1 | Built | Indomitus (Space Marine half) |  |
 | Judiciar | 1 | Built | Indomitus (Space Marine half) |  |
