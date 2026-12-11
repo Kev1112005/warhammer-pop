@@ -5,18 +5,18 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 54 | 267 |
-| Built | 21 | 68 |
-| Primed | 15 | 72 |
-| Painted | 16 | 53 |
+| Unbuilt | 55 | 268 |
+| Built | 27 | 122 |
+| Primed | 17 | 74 |
+| Painted | 24 | 67 |
 | Not set | 0 | 0 |
-| **Total** | **106** | **460** |
+| **Total** | **123** | **531** |
 
 ## By army
 
 | Game | Army | Unbuilt | Built | Primed | Painted | Not set | Models |
 |---|---|---:|---:|---:|---:|---:|---:|
-| 40k | [Dark Angels (main army)](armies/40k/dark-angels.md) | 11 | 44 | 28 | 27 | 0 | 110 |
+| 40k | [Dark Angels (main army)](armies/40k/dark-angels.md) | 12 | 98 | 30 | 41 | 0 | 181 |
 | 40k | [Chaos Space Marines](armies/40k/chaos-space-marines.md) | 46 | 0 | 0 | 0 | 0 | 46 |
 | 40k | [Drukhari](armies/40k/drukhari.md) | 0 | 0 | 0 | 0 | 0 | 0 |
 | 40k | [Grey Knights](armies/40k/grey-knights.md) | 0 | 0 | 0 | 0 | 0 | 0 |

@@ -3,12 +3,12 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 2 | 11 |
-| Built | 15 | 44 |
-| Primed | 7 | 28 |
-| Painted | 8 | 27 |
+| Unbuilt | 3 | 12 |
+| Built | 21 | 98 |
+| Primed | 9 | 30 |
+| Painted | 16 | 41 |
 | Not set | 0 | 0 |
-| **Total** | **32** | **110** |
+| **Total** | **49** | **181** |
 
 ## Units
 
@@ -16,6 +16,7 @@
 |---|---:|---|---|---|
 | Land Raider Crusader | 1 | Unbuilt | Land Raider Crusader |  |
 | Deathwing Knights | 10 | Unbuilt | Deathwing Knights | With swords |
+| Apothecary Biologis | 1 | Unbuilt | Leviathan (Space Marine half) |  |
 | Captain in Terminator Armour | 2 | Built | Captain in Terminator Armour + Leviathan (Space Marine half) | One has a power fist |
 | Deathwing Knights | 5 | Built | Deathwing Knights |  |
 | Deathwing Terminators | 10 | Built | Deathwing Terminators | Two squads |
@@ -23,7 +24,6 @@
 | Captain in Gravis Armour | 1 | Built | Captain in Gravis Armour |  |
 | Librarian | 1 | Built | Librarian | Power armour on foot |
 | Librarian in Terminator Armour | 1 | Built | Leviathan (Space Marine half) |  |
-| Apothecary Biologis | 1 | Built | Leviathan (Space Marine half) |  |
 | Sternguard Veterans | 5 | Built | Leviathan (Space Marine half) | Kevin has 5 left |
 | Infernus Marines | 10 | Built | Leviathan (Space Marine half) |  |
 | Captain with Relic Shield | 1 | Built | Indomitus (Space Marine half) |  |
@@ -31,6 +31,13 @@
 | Judiciar | 1 | Built | Indomitus (Space Marine half) |  |
 | Bladeguard Ancient | 1 | Built | Indomitus (Space Marine half) |  |
 | Outriders | 3 | Built | Indomitus (Space Marine half) |  |
+| Belial | 1 | Built | Belial |  |
+| Assault Intercessors | 15 | Built | Assault Intercessors | Three squads of 5; painted states to confirm |
+| Intercessors | 15 | Built | Intercessors | Three squads of 5; painted states to confirm |
+| Aggressors | 6 | Built | Aggressors | State to confirm |
+| Assault Intercessors with Jump Packs | 5 | Built | Assault Intercessors with Jump Packs | State to confirm |
+| Inceptors | 3 | Built | Inceptors | Plasma pistols |
+| Scout Squad | 10 | Built | Scout Squad | Two squads of 5 |
 | Land Raider Redeemer | 1 | Primed | Land Raider Redeemer |  |
 | Lion El'Jonson | 1 | Primed | Lion El'Jonson |  |
 | Chaplain in Terminator Armour | 1 | Primed | Chaplain in Terminator Armour | Partially painted |
@@ -38,6 +45,8 @@
 | Ravenwing Black Knights | 3 | Primed | Ravenwing Black Knights |  |
 | Bladeguard Veterans | 6 | Primed | Indomitus (Space Marine half) + Extras |  |
 | Assault Intercessors | 10 | Primed | Indomitus (Space Marine half) |  |
+| Librarian in Phobos Armour | 1 | Primed | Librarian in Phobos Armour |  |
+| Lieutenant | 1 | Primed | Lieutenant |  |
 | Deathwing Knights | 5 | Painted | Deathwing Knights |  |
 | Hellblasters | 10 | Painted | Hellblasters |  |
 | Inceptors | 3 | Painted | Inceptors |  |
@@ -46,3 +55,11 @@
 | Chaplain | 1 | Painted | Indomitus (Space Marine half) | Tournament-ready paint |
 | Eradicators | 3 | Painted | Indomitus (Space Marine half) |  |
 | Bladeguard Veterans | 3 | Painted | Extras |  |
+| Apothecary | 1 | Painted | Apothecary | Primaris |
+| Azrael | 1 | Painted | Azrael |  |
+| Techmarine | 1 | Painted | Techmarine |  |
+| Redemptor Dreadnought | 1 | Painted | Redemptor Dreadnought |  |
+| Repulsor Executioner | 1 | Painted | Repulsor Executioner |  |
+| Gladiator Lancer | 1 | Painted | Gladiator Lancer |  |
+| Eliminators | 3 | Painted | Eliminators |  |
+| Infiltrators | 5 | Painted | Infiltrators | Count to confirm (5 or 10) |
