@@ -3,29 +3,29 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 4 | 16 |
-| Built | 4 | 13 |
+| Unbuilt | 7 | 21 |
+| Built | 8 | 24 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
-| Not set | 7 | 16 |
+| Not set | 0 | 0 |
 | **Total** | **15** | **45** |
 
 ## Spearhead: Vigilant Brotherhood
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Lord-Vigilant on Gryph-stalker | 1 | Not set | Skaventide | Spearhead general |
-| Lord-Veritant with Gryph-crow | 2 | Not set | Skaventide |  |
-| Prosecutors | 3 | Not set | Skaventide |  |
-| Liberators | 5 | Not set | Skaventide | The Spearhead uses 5 of the box's 10 Liberators |
+| Lord-Vigilant on Gryph-stalker | 1 | Built | Skaventide | Spearhead general |
+| Lord-Veritant with Gryph-crow | 2 | Built | Skaventide |  |
+| Prosecutors | 3 | Built | Skaventide |  |
+| Liberators | 5 | Built | Skaventide | The Spearhead uses 5 of the box's 10 Liberators |
 
 ## Spearhead: Yndrasta's Spearhead
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Yndrasta, the Celestial Spear | 1 | Not set | Dominion | Spearhead general. The full Spearhead also needs 2 units of 5 Vanquishers and a Stormstrike Chariot (not in Dominion) |
-| Knight-Vexillor | 1 | Not set | Dominion |  |
-| Annihilators | 3 | Not set | Dominion |  |
+| Yndrasta, the Celestial Spear | 1 | Unbuilt | Dominion | Spearhead general. The full Spearhead also needs 2 units of 5 Vanquishers and a Stormstrike Chariot (not in Dominion) |
+| Knight-Vexillor | 1 | Unbuilt | Dominion |  |
+| Annihilators | 3 | Unbuilt | Dominion |  |
 
 ## Other models (not in a Spearhead)
 

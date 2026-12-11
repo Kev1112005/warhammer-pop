@@ -3,27 +3,27 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 0 | 0 |
-| Built | 3 | 24 |
+| Unbuilt | 3 | 24 |
+| Built | 0 | 0 |
 | Primed | 0 | 0 |
-| Painted | 0 | 0 |
-| Not set | 5 | 26 |
+| Painted | 5 | 26 |
+| Not set | 0 | 0 |
 | **Total** | **8** | **50** |
 
 ## Spearhead: Gnawfeast Clawpack
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Clawlord on Gnaw-beast | 1 | Not set | Skaventide | Spearhead general |
-| Grey Seer | 1 | Not set | Skaventide |  |
-| Warlock Engineer | 1 | Not set | Skaventide |  |
-| Clanrats | 20 | Not set | Skaventide | Two units of 10; the Spearhead uses 20 of the box's 40 |
-| Rat Ogors | 3 | Not set | Skaventide |  |
+| Clawlord on Gnaw-beast | 1 | Painted | Skaventide | Spearhead general |
+| Grey Seer | 1 | Painted | Skaventide |  |
+| Warlock Engineer | 1 | Painted | Skaventide |  |
+| Clanrats | 20 | Painted | Skaventide | Two units of 10; the Spearhead uses 20 of the box's 40 |
+| Rat Ogors | 3 | Painted | Skaventide |  |
 
 ## Other models (not in a Spearhead)
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Clanrats | 20 | Built | Skaventide | Other 20 of the box's 40 |
-| Warplock Jezzails | 3 | Built | Skaventide |  |
-| Ratling Warpblaster | 1 | Built | Skaventide |  |
+| Clanrats | 20 | Unbuilt | Skaventide | Other 20 of the box's 40 |
+| Warplock Jezzails | 3 | Unbuilt | Skaventide |  |
+| Ratling Warpblaster | 1 | Unbuilt | Skaventide |  |
