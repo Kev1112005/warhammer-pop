@@ -62,4 +62,4 @@
 | Repulsor Executioner | 1 | Painted | Repulsor Executioner |  |
 | Gladiator Lancer | 1 | Painted | Gladiator Lancer |  |
 | Eliminators | 3 | Painted | Eliminators |  |
-| Infiltrators | 5 | Painted | Infiltrators | Count to confirm (5 or 10) |
+| Infiltrators | 5 | Painted | Infiltrators |  |
