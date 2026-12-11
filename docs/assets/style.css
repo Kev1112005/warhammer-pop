@@ -1681,3 +1681,85 @@ footer.site-footer {
     padding: 8px 9px;
   }
 }
+
+/* ---------- Build plan pages ---------- */
+
+.priority-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.kpi-card.kpi-static {
+  cursor: default;
+}
+
+.plan-intro {
+  margin: 26px 0 6px;
+  max-width: 760px;
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+
+.plan-intro p {
+  margin: 0 0 10px;
+}
+
+.plan-table td {
+  vertical-align: top;
+}
+
+.plan-table .week-cell {
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.plan-table .done-cell {
+  white-space: nowrap;
+  color: var(--state-painted);
+  font-weight: 600;
+}
+
+.plan-table tr.is-past td {
+  opacity: 0.5;
+}
+
+.plan-table tr.is-current td {
+  background: var(--accent-soft);
+}
+
+.plan-table tr.is-current .week-cell {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.week-now {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.week-now[hidden] {
+  display: none;
+}
+
+.plan-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+
+.plan-list li {
+  margin-bottom: 6px;
+}
+
+.plan-list strong {
+  color: var(--ink);
+}

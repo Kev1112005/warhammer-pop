@@ -7,6 +7,7 @@ on:
       - inventory.csv
       - armies.csv
       - priorities.csv
+      - plans/**
       - summarize.py
       - docs/assets/**
       - .github/workflows/build-summary.yml

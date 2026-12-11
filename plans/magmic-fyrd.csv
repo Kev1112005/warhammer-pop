@@ -1,0 +1,26 @@
+kind,date,text,done_by
+intro,,"All 16 Fyreslayers models built and painted to tabletop standard by Sunday, March 28, with a buffer week before AdeptiCon opens on Wednesday, April 7 (Baird Center, Milwaukee).",
+intro,,"Planned around about 3 hobby hours a week, like two 90-minute evenings, with lighter weeks over Christmas and New Year. The whole army is roughly 40 hours: about 9 to build and prime, and about 32 to paint and base.",
+week,2026-12-14,"Build the Hearthguard and the Runesmiter. Clip and clean the Flameseekers.",6 built
+week,2026-12-21,"Light week (Christmas). Build the Flameseekers.",15 built
+week,2026-12-28,"Light week (New Year). Build the Magmadroth and Runefather. Keep the rider off the beast for painting.",All 16 built
+week,2027-01-04,"Prime everything. Try your colour scheme on one Flameseeker.",All primed
+week,2027-01-11,"Hearthguard base colours (skin, gold, hair).",
+week,2027-01-18,"Hearthguard shade, highlights and bases.",5 painted
+week,2027-01-25,"Magmadroth base colours.",
+week,2027-02-01,"Magmadroth shade and highlights.",
+week,2027-02-08,"Runefather rider, glue to the beast, base.",6 painted
+week,2027-02-15,"Flameseekers 1 to 3.",
+week,2027-02-22,"Finish Flameseekers 1 to 3. Start 4 to 6.",9 painted
+week,2027-03-01,"Finish Flameseekers 4 to 6.",12 painted
+week,2027-03-08,"Flameseekers 7 to 9.",
+week,2027-03-15,"Finish Flameseekers 7 to 9.",15 painted
+week,2027-03-22,"Runesmiter, then any base touch-ups.",All 16 painted
+week,2027-03-29,"Buffer week (to Apr 6): catch up, varnish, pack a carry case, print your Spearhead cards.",Ready to travel
+checkpoint,2027-01-10,"Everything built and primed. AdeptiCon registration also opens that day at noon.",
+checkpoint,2027-02-14,"The Hearthguard and the Runefather on Magmadroth are done, which is the hardest model.",
+checkpoint,2027-03-28,"All 16 painted. If you're behind here, the buffer week covers it.",
+tip,,"Paint in batches of three. It keeps each evening short and you finish something every week.",
+tip,,"Spray primer needs a mild, dry day, and January in northern Illinois rarely has one. Brush-on primer or an airbrush indoors avoids waiting on the weather.",
+tip,,"If a week slips, skip ahead to the next row and don't try to double up. The buffer week is there for this.",
+tip,,"Update each unit's state in inventory.csv as you go, so the progress bar on this page moves.",

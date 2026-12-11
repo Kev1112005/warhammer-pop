@@ -5,7 +5,7 @@
 
 | # | What | Goal | Due | Progress |
 |---:|---|---|---|---|
-| 1 | Fyreslayers: Magmic Fyrd Spearhead (AoS) | Build and paint. For AdeptiCon 2027 (Apr 7-11) | Apr 7, 2027 | 0 of 16 models painted (16 unbuilt) |
+| 1 | Fyreslayers: Magmic Fyrd Spearhead (AoS) · [build plan](https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html) | Build and paint. For AdeptiCon 2027 (Apr 7-11) | Apr 7, 2027 | 0 of 16 models painted (16 unbuilt) |
 
 ## Everything
 

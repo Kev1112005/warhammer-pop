@@ -6,7 +6,7 @@ My pile of potential: an inventory of my Warhammer miniatures across **Warhammer
 - **[SUMMARY.md](SUMMARY.md):** the same totals as a table per army.
 - **[armies/](armies/):** one page per army, such as `armies/40k/dark-angels.md` or `armies/aos/skaven.md`.
 
-All of these are generated. The only files to edit by hand are `armies.csv`, `inventory.csv` and `priorities.csv`.
+All of these are generated. The only files to edit by hand are `armies.csv`, `inventory.csv`, `priorities.csv` and the build plans in `plans/`.
 
 ## Current priorities
 
@@ -14,11 +14,20 @@ All of these are generated. The only files to edit by hand are `armies.csv`, `in
 
 | # | What | Goal | Due | Progress |
 |---:|---|---|---|---|
-| 1 | Fyreslayers: Magmic Fyrd Spearhead (AoS) | Build and paint. For AdeptiCon 2027 (Apr 7-11) | Apr 7, 2027 | 0 of 16 models painted (16 unbuilt) |
+| 1 | Fyreslayers: Magmic Fyrd Spearhead (AoS) · [build plan](https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html) | Build and paint. For AdeptiCon 2027 (Apr 7-11) | Apr 7, 2027 | 0 of 16 models painted (16 unbuilt) |
 
 <!-- priorities:end -->
 
 To change this list, edit `priorities.csv`: one row per priority, with `rank` (1 is highest), `game_system` and `army`, and optionally a `spearhead` or `unit_name` to narrow it down, plus `goal`, `due` (YYYY-MM-DD) and `notes`. Matching units get a priority badge on the web page, and the **Priorities only** button shows just those.
+
+A priority can also have a week-by-week build plan. Put it in `plans/<name>.csv` and write `<name>` in that priority's `plan` column; the site then gets a `plan-<name>.html` page, linked from the priority card. Each plan row has a `kind`:
+
+- `intro`: a paragraph at the top (`text` only).
+- `week`: one week of the plan. `date` is that week's Monday (YYYY-MM-DD), `text` says what to do, and `done_by` says where you should be at the end. The page marks the current week.
+- `checkpoint`: a date to check progress against (`date` and `text`).
+- `tip`: a short tip (`text` only).
+
+The plan page also lists the priority's units with their current state from `inventory.csv`, so the progress bar moves as you update states.
 
 ## The states
 
