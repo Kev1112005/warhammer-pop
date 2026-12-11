@@ -4,11 +4,11 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 3 | 12 |
-| Built | 20 | 84 |
+| Built | 20 | 74 |
 | Primed | 10 | 35 |
-| Painted | 17 | 46 |
+| Painted | 18 | 56 |
 | Not set | 0 | 0 |
-| **Total** | **50** | **177** |
+| **Total** | **51** | **177** |
 
 ## Units
 
@@ -32,7 +32,7 @@
 | Bladeguard Ancient | 1 | Built | Indomitus (Space Marine half) |  |
 | Outriders | 3 | Built | Indomitus (Space Marine half) |  |
 | Belial | 1 | Built | Belial |  |
-| Intercessors | 15 | Built | Intercessors | Three squads of 5; painted states to confirm |
+| Intercessors | 5 | Built | Intercessors |  |
 | Aggressors | 6 | Built | Aggressors | State to confirm |
 | Assault Intercessors with Jump Packs | 5 | Built | Assault Intercessors with Jump Packs | State to confirm |
 | Inceptors | 3 | Built | Inceptors | Plasma pistols |
@@ -58,6 +58,7 @@
 | Apothecary | 1 | Painted | Apothecary | Primaris |
 | Azrael | 1 | Painted | Azrael |  |
 | Techmarine | 1 | Painted | Techmarine |  |
+| Intercessors | 10 | Painted | Intercessors |  |
 | Redemptor Dreadnought | 1 | Painted | Redemptor Dreadnought |  |
 | Repulsor Executioner | 1 | Painted | Repulsor Executioner |  |
 | Gladiator Lancer | 1 | Painted | Gladiator Lancer |  |
