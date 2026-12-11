@@ -4,11 +4,11 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 2 | 11 |
-| Built | 23 | 66 |
-| Primed | 5 | 12 |
-| Painted | 5 | 20 |
+| Built | 19 | 51 |
+| Primed | 6 | 22 |
+| Painted | 7 | 26 |
 | Not set | 0 | 0 |
-| **Total** | **35** | **109** |
+| **Total** | **34** | **110** |
 
 ## Units
 
@@ -19,9 +19,6 @@
 | Captain in Terminator Armour | 1 | Built | Captain in Terminator Armour | Power fist |
 | Deathwing Knights | 5 | Built | Deathwing Knights |  |
 | Deathwing Terminators | 10 | Built | Deathwing Terminators | Two squads |
-| Captain with Relic Shield | 1 | Built | Captain with Relic Shield | May be the Indomitus one |
-| Lieutenant with Storm Shield | 1 | Built | Lieutenant with Storm Shield | Kevin called it a power shield; may be the Indomitus one |
-| Outriders | 3 | Built | Outriders | May be the Indomitus ones |
 | Land Speeder Vengeance | 1 | Built | Land Speeder Vengeance |  |
 | Captain in Gravis Armour | 1 | Built | Captain in Gravis Armour |  |
 | Librarian | 1 | Built | Librarian | Power armour on foot |
@@ -36,16 +33,18 @@
 | Judiciar | 1 | Built | Indomitus (Space Marine half) |  |
 | Bladeguard Ancient | 1 | Built | Indomitus (Space Marine half) |  |
 | Bladeguard Veteran Squad | 3 | Built | Indomitus (Space Marine half) |  |
-| Assault Intercessor Squad | 10 | Built | Indomitus (Space Marine half) |  |
-| Eradicator Squad | 3 | Built | Indomitus (Space Marine half) |  |
 | Outrider Squad | 3 | Built | Indomitus (Space Marine half) |  |
+| Bladeguard Veterans | 3 | Built | Bladeguard Veteran Squad | Extra to the Indomitus box; state not confirmed yet |
 | Land Raider Redeemer | 1 | Primed | Land Raider Redeemer |  |
 | Lion El'Jonson | 1 | Primed | Lion El'Jonson |  |
 | Chaplain in Terminator Armour | 1 | Primed | Chaplain in Terminator Armour | Partially painted |
 | Inner Circle Companions | 6 | Primed | Inner Circle Companions |  |
 | Ravenwing Black Knights | 3 | Primed | Ravenwing Black Knights |  |
+| Assault Intercessor Squad | 10 | Primed | Indomitus (Space Marine half) |  |
 | Deathwing Knights | 5 | Painted | Deathwing Knights |  |
 | Hellblasters | 10 | Painted | Hellblasters |  |
 | Inceptors | 3 | Painted | Inceptors |  |
 | Lieutenant with Combi-weapon | 1 | Painted | Leviathan (Space Marine half) |  |
 | Ballistus Dreadnought | 1 | Painted | Leviathan (Space Marine half) |  |
+| Eradicator Squad | 3 | Painted | Indomitus (Space Marine half) |  |
+| Bladeguard Veterans | 3 | Painted | Bladeguard Veteran Squad | Extra to the Indomitus box |
