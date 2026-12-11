@@ -5,11 +5,11 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 0 | 0 |
-| Built | 0 | 0 |
-| Primed | 0 | 0 |
+| Unbuilt | 17 | 87 |
+| Built | 9 | 48 |
+| Primed | 4 | 18 |
 | Painted | 0 | 0 |
-| Not set | 54 | 270 |
+| Not set | 24 | 117 |
 | **Total** | **54** | **270** |
 
 ## By army
@@ -22,14 +22,14 @@
 | 40k | [Grey Knights](armies/40k/grey-knights.md) | 0 | 0 | 0 | 0 | 0 | 0 |
 | 40k | [Orks](armies/40k/orks.md) | 0 | 0 | 0 | 0 | 0 | 0 |
 | 40k | [Space Wolves](armies/40k/space-wolves.md) | 0 | 0 | 0 | 0 | 0 | 0 |
-| AoS | [Blades of Khorne](armies/aos/blades-of-khorne.md) | 0 | 0 | 0 | 0 | 24 | 24 |
-| AoS | [Cities of Sigmar](armies/aos/cities-of-sigmar.md) | 0 | 0 | 0 | 0 | 18 | 18 |
-| AoS | [Fyreslayers](armies/aos/fyreslayers.md) | 0 | 0 | 0 | 0 | 16 | 16 |
+| AoS | [Blades of Khorne](armies/aos/blades-of-khorne.md) | 13 | 11 | 0 | 0 | 0 | 24 |
+| AoS | [Cities of Sigmar](armies/aos/cities-of-sigmar.md) | 18 | 0 | 0 | 0 | 0 | 18 |
+| AoS | [Fyreslayers](armies/aos/fyreslayers.md) | 16 | 0 | 0 | 0 | 0 | 16 |
 | AoS | [Gloomspite Gitz](armies/aos/gloomspite-gitz.md) | 0 | 0 | 0 | 0 | 34 | 34 |
-| AoS | [Kruleboyz](armies/aos/kruleboyz.md) | 0 | 0 | 0 | 0 | 39 | 39 |
+| AoS | [Kruleboyz](armies/aos/kruleboyz.md) | 24 | 0 | 0 | 0 | 15 | 39 |
 | AoS | [Lumineth Realm-lords](armies/aos/lumineth-realm-lords.md) | 0 | 0 | 0 | 0 | 26 | 26 |
-| AoS | [Maggotkin of Nurgle](armies/aos/maggotkin-of-nurgle.md) | 0 | 0 | 0 | 0 | 18 | 18 |
-| AoS | [Skaven](armies/aos/skaven.md) | 0 | 0 | 0 | 0 | 50 | 50 |
-| AoS | [Stormcast Eternals](armies/aos/stormcast-eternals.md) | 0 | 0 | 0 | 0 | 45 | 45 |
+| AoS | [Maggotkin of Nurgle](armies/aos/maggotkin-of-nurgle.md) | 0 | 0 | 18 | 0 | 0 | 18 |
+| AoS | [Skaven](armies/aos/skaven.md) | 0 | 24 | 0 | 0 | 26 | 50 |
+| AoS | [Stormcast Eternals](armies/aos/stormcast-eternals.md) | 16 | 13 | 0 | 0 | 16 | 45 |
 
 State columns count models.

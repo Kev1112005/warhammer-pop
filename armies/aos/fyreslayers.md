@@ -3,18 +3,18 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 0 | 0 |
+| Unbuilt | 4 | 16 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
-| Not set | 4 | 16 |
+| Not set | 0 | 0 |
 | **Total** | **4** | **16** |
 
 ## Spearhead: Magmic Fyrd
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Auric Runefather on Magmadroth | 1 | Not set | Spearhead: Magmic Fyrd | Spearhead general |
-| Auric Runesmiter | 1 | Not set | Spearhead: Magmic Fyrd |  |
-| Vulkyn Flameseekers | 9 | Not set | Spearhead: Magmic Fyrd |  |
-| Auric Hearthguard | 5 | Not set | Spearhead: Magmic Fyrd |  |
+| Auric Runefather on Magmadroth | 1 | Unbuilt | Spearhead: Magmic Fyrd | Spearhead general |
+| Auric Runesmiter | 1 | Unbuilt | Spearhead: Magmic Fyrd |  |
+| Vulkyn Flameseekers | 9 | Unbuilt | Spearhead: Magmic Fyrd |  |
+| Auric Hearthguard | 5 | Unbuilt | Spearhead: Magmic Fyrd |  |

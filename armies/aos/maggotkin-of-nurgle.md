@@ -5,16 +5,16 @@
 |---|---:|---:|
 | Unbuilt | 0 | 0 |
 | Built | 0 | 0 |
-| Primed | 0 | 0 |
+| Primed | 4 | 18 |
 | Painted | 0 | 0 |
-| Not set | 4 | 18 |
+| Not set | 0 | 0 |
 | **Total** | **4** | **18** |
 
 ## Spearhead: Bleak Host
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Spoilpox Scrivener | 1 | Not set | Spearhead: Maggotkin of Nurgle | Spearhead general |
-| Pusgoyle Blightlords | 2 | Not set | Spearhead: Maggotkin of Nurgle | Two units of 1 |
-| Putrid Blightkings | 5 | Not set | Spearhead: Maggotkin of Nurgle |  |
-| Plaguebearers | 10 | Not set | Spearhead: Maggotkin of Nurgle | Two units of 5 |
+| Spoilpox Scrivener | 1 | Primed | Spearhead: Maggotkin of Nurgle | Spearhead general |
+| Pusgoyle Blightlords | 2 | Primed | Spearhead: Maggotkin of Nurgle | Two units of 1 |
+| Putrid Blightkings | 5 | Primed | Spearhead: Maggotkin of Nurgle |  |
+| Plaguebearers | 10 | Primed | Spearhead: Maggotkin of Nurgle | Two units of 5 |

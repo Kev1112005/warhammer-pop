@@ -3,18 +3,18 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 0 | 0 |
-| Built | 0 | 0 |
+| Unbuilt | 2 | 13 |
+| Built | 2 | 11 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
-| Not set | 4 | 24 |
+| Not set | 0 | 0 |
 | **Total** | **4** | **24** |
 
 ## Spearhead: Bloodbound Gore Pilgrims
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Slaughterpriest | 1 | Not set | Vanguard: Blades of Khorne | Spearhead general |
-| Blood Warriors | 10 | Not set | Vanguard: Blades of Khorne | Two units of 5 |
-| Bloodreavers | 10 | Not set | Vanguard: Blades of Khorne |  |
-| Mighty Skullcrushers | 3 | Not set | Vanguard: Blades of Khorne |  |
+| Bloodreavers | 10 | Unbuilt | Vanguard: Blades of Khorne | Partially built |
+| Mighty Skullcrushers | 3 | Unbuilt | Vanguard: Blades of Khorne | Partially built |
+| Slaughterpriest | 1 | Built | Vanguard: Blades of Khorne | Spearhead general |
+| Blood Warriors | 10 | Built | Vanguard: Blades of Khorne | Two units of 5 |

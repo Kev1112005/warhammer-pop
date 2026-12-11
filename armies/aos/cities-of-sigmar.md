@@ -3,18 +3,18 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 0 | 0 |
+| Unbuilt | 4 | 18 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
-| Not set | 4 | 18 |
+| Not set | 0 | 0 |
 | **Total** | **4** | **18** |
 
 ## Spearhead: City of Ash (Freeguilds)
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Jorvan Kreel and Thexa | 2 | Not set | Spearhead: City of Ash | Spearhead general; Thexa is a token |
-| Mallus Forgepriest | 1 | Not set | Spearhead: City of Ash |  |
-| Freeguild Gallants | 5 | Not set | Spearhead: City of Ash |  |
-| Freeguild Grenadiers | 10 | Not set | Spearhead: City of Ash | Two units of 5 |
+| Jorvan Kreel and Thexa | 2 | Unbuilt | Spearhead: City of Ash | Spearhead general; Thexa is a token |
+| Mallus Forgepriest | 1 | Unbuilt | Spearhead: City of Ash |  |
+| Freeguild Gallants | 5 | Unbuilt | Spearhead: City of Ash |  |
+| Freeguild Grenadiers | 10 | Unbuilt | Spearhead: City of Ash | Two units of 5 |

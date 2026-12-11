@@ -3,11 +3,11 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 0 | 0 |
-| Built | 0 | 0 |
+| Unbuilt | 4 | 16 |
+| Built | 4 | 13 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
-| Not set | 15 | 45 |
+| Not set | 7 | 16 |
 | **Total** | **15** | **45** |
 
 ## Spearhead: Vigilant Brotherhood
@@ -31,11 +31,11 @@
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Liberators | 5 | Not set | Skaventide | Other 5 of the box's 10 |
-| Lord-Terminos with Memorian | 2 | Not set | Skaventide |  |
-| Knight-Questor | 1 | Not set | Skaventide |  |
-| Reclusians with 2 Memorians | 5 | Not set | Skaventide |  |
-| Vindictors | 10 | Not set | Dominion |  |
-| Praetors | 3 | Not set | Dominion |  |
-| Knight-Arcanum | 1 | Not set | Dominion |  |
-| Lord-Imperant with Gryph-hound | 2 | Not set | Dominion |  |
+| Vindictors | 10 | Unbuilt | Dominion |  |
+| Praetors | 3 | Unbuilt | Dominion |  |
+| Knight-Arcanum | 1 | Unbuilt | Dominion |  |
+| Lord-Imperant with Gryph-hound | 2 | Unbuilt | Dominion |  |
+| Liberators | 5 | Built | Skaventide | Other 5 of the box's 10 |
+| Lord-Terminos with Memorian | 2 | Built | Skaventide |  |
+| Knight-Questor | 1 | Built | Skaventide |  |
+| Reclusians with 2 Memorians | 5 | Built | Skaventide |  |

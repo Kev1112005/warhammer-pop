@@ -3,11 +3,11 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 0 | 0 |
+| Unbuilt | 3 | 24 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
-| Not set | 7 | 39 |
+| Not set | 4 | 15 |
 | **Total** | **7** | **39** |
 
 ## Spearhead: Swampskulka Gang
@@ -23,6 +23,6 @@
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Hobgrot Slittaz | 20 | Not set | Dominion |  |
-| Killaboss with Stab-grot | 2 | Not set | Dominion |  |
-| Swampcalla Shaman with Pot-grot | 2 | Not set | Dominion |  |
+| Hobgrot Slittaz | 20 | Unbuilt | Dominion |  |
+| Killaboss with Stab-grot | 2 | Unbuilt | Dominion |  |
+| Swampcalla Shaman with Pot-grot | 2 | Unbuilt | Dominion |  |

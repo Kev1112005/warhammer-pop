@@ -3,32 +3,32 @@ AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Lord-Vigilant on Gryph-st
 AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Lord-Veritant with Gryph-crow,2,,
 AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Prosecutors,3,,
 AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Liberators,5,,The Spearhead uses 5 of the box's 10 Liberators
-AoS,Stormcast Eternals,Skaventide,,Liberators,5,,Other 5 of the box's 10
-AoS,Stormcast Eternals,Skaventide,,Lord-Terminos with Memorian,2,,
-AoS,Stormcast Eternals,Skaventide,,Knight-Questor,1,,
-AoS,Stormcast Eternals,Skaventide,,Reclusians with 2 Memorians,5,,
+AoS,Stormcast Eternals,Skaventide,,Liberators,5,Built,Other 5 of the box's 10
+AoS,Stormcast Eternals,Skaventide,,Lord-Terminos with Memorian,2,Built,
+AoS,Stormcast Eternals,Skaventide,,Knight-Questor,1,Built,
+AoS,Stormcast Eternals,Skaventide,,Reclusians with 2 Memorians,5,Built,
 AoS,Stormcast Eternals,Dominion,Yndrasta's Spearhead,"Yndrasta, the Celestial Spear",1,,Spearhead general. The full Spearhead also needs 2 units of 5 Vanquishers and a Stormstrike Chariot (not in Dominion)
 AoS,Stormcast Eternals,Dominion,Yndrasta's Spearhead,Knight-Vexillor,1,,
 AoS,Stormcast Eternals,Dominion,Yndrasta's Spearhead,Annihilators,3,,
-AoS,Stormcast Eternals,Dominion,,Vindictors,10,,
-AoS,Stormcast Eternals,Dominion,,Praetors,3,,
-AoS,Stormcast Eternals,Dominion,,Knight-Arcanum,1,,
-AoS,Stormcast Eternals,Dominion,,Lord-Imperant with Gryph-hound,2,,
+AoS,Stormcast Eternals,Dominion,,Vindictors,10,Unbuilt,
+AoS,Stormcast Eternals,Dominion,,Praetors,3,Unbuilt,
+AoS,Stormcast Eternals,Dominion,,Knight-Arcanum,1,Unbuilt,
+AoS,Stormcast Eternals,Dominion,,Lord-Imperant with Gryph-hound,2,Unbuilt,
 AoS,Skaven,Skaventide,Gnawfeast Clawpack,Clawlord on Gnaw-beast,1,,Spearhead general
 AoS,Skaven,Skaventide,Gnawfeast Clawpack,Grey Seer,1,,
 AoS,Skaven,Skaventide,Gnawfeast Clawpack,Warlock Engineer,1,,
 AoS,Skaven,Skaventide,Gnawfeast Clawpack,Clanrats,20,,Two units of 10; the Spearhead uses 20 of the box's 40
 AoS,Skaven,Skaventide,Gnawfeast Clawpack,Rat Ogors,3,,
-AoS,Skaven,Skaventide,,Clanrats,20,,Other 20 of the box's 40
-AoS,Skaven,Skaventide,,Warplock Jezzails,3,,
-AoS,Skaven,Skaventide,,Ratling Warpblaster,1,,
+AoS,Skaven,Skaventide,,Clanrats,20,Built,Other 20 of the box's 40
+AoS,Skaven,Skaventide,,Warplock Jezzails,3,Built,
+AoS,Skaven,Skaventide,,Ratling Warpblaster,1,Built,
 AoS,Kruleboyz,Dominion,Swampskulka Gang,Killaboss on Great Gnashtoof,1,,Spearhead general. The full Spearhead also needs a Beast-skewer Killbow (not in Dominion)
 AoS,Kruleboyz,Dominion,Swampskulka Gang,Murknob with Belcha-banna,1,,
 AoS,Kruleboyz,Dominion,Swampskulka Gang,Gutrippaz,10,,Two units of 5
 AoS,Kruleboyz,Dominion,Swampskulka Gang,Man-skewer Boltboyz,3,,
-AoS,Kruleboyz,Dominion,,Hobgrot Slittaz,20,,
-AoS,Kruleboyz,Dominion,,Killaboss with Stab-grot,2,,
-AoS,Kruleboyz,Dominion,,Swampcalla Shaman with Pot-grot,2,,
+AoS,Kruleboyz,Dominion,,Hobgrot Slittaz,20,Unbuilt,
+AoS,Kruleboyz,Dominion,,Killaboss with Stab-grot,2,Unbuilt,
+AoS,Kruleboyz,Dominion,,Swampcalla Shaman with Pot-grot,2,Unbuilt,
 AoS,Lumineth Realm-lords,Spearhead: Lumineth Realm-lords,Glittering Phalanx,Scinari Cathallar,1,,Spearhead general
 AoS,Lumineth Realm-lords,Spearhead: Lumineth Realm-lords,Glittering Phalanx,Vanari Bladelords,5,,
 AoS,Lumineth Realm-lords,Spearhead: Lumineth Realm-lords,Glittering Phalanx,Vanari Auralan Wardens,10,,
@@ -37,19 +37,19 @@ AoS,Gloomspite Gitz,Spearhead: Gloomspite Gitz,Bad Moon Madmob,Loonboss,1,,Spear
 AoS,Gloomspite Gitz,Spearhead: Gloomspite Gitz,Bad Moon Madmob,Moonclan Stabbas,20,,Two units of 10
 AoS,Gloomspite Gitz,Spearhead: Gloomspite Gitz,Bad Moon Madmob,Squig Hoppers,10,,Two units of 5
 AoS,Gloomspite Gitz,Spearhead: Gloomspite Gitz,Bad Moon Madmob,Rockgut Troggoths,3,,
-AoS,Blades of Khorne,Vanguard: Blades of Khorne,Bloodbound Gore Pilgrims,Slaughterpriest,1,,Spearhead general
-AoS,Blades of Khorne,Vanguard: Blades of Khorne,Bloodbound Gore Pilgrims,Blood Warriors,10,,Two units of 5
-AoS,Blades of Khorne,Vanguard: Blades of Khorne,Bloodbound Gore Pilgrims,Bloodreavers,10,,
-AoS,Blades of Khorne,Vanguard: Blades of Khorne,Bloodbound Gore Pilgrims,Mighty Skullcrushers,3,,
-AoS,Maggotkin of Nurgle,Spearhead: Maggotkin of Nurgle,Bleak Host,Spoilpox Scrivener,1,,Spearhead general
-AoS,Maggotkin of Nurgle,Spearhead: Maggotkin of Nurgle,Bleak Host,Pusgoyle Blightlords,2,,Two units of 1
-AoS,Maggotkin of Nurgle,Spearhead: Maggotkin of Nurgle,Bleak Host,Putrid Blightkings,5,,
-AoS,Maggotkin of Nurgle,Spearhead: Maggotkin of Nurgle,Bleak Host,Plaguebearers,10,,Two units of 5
-AoS,Fyreslayers,Spearhead: Magmic Fyrd,Magmic Fyrd,Auric Runefather on Magmadroth,1,,Spearhead general
-AoS,Fyreslayers,Spearhead: Magmic Fyrd,Magmic Fyrd,Auric Runesmiter,1,,
-AoS,Fyreslayers,Spearhead: Magmic Fyrd,Magmic Fyrd,Vulkyn Flameseekers,9,,
-AoS,Fyreslayers,Spearhead: Magmic Fyrd,Magmic Fyrd,Auric Hearthguard,5,,
-AoS,Cities of Sigmar,Spearhead: City of Ash,City of Ash (Freeguilds),Jorvan Kreel and Thexa,2,,Spearhead general; Thexa is a token
-AoS,Cities of Sigmar,Spearhead: City of Ash,City of Ash (Freeguilds),Mallus Forgepriest,1,,
-AoS,Cities of Sigmar,Spearhead: City of Ash,City of Ash (Freeguilds),Freeguild Gallants,5,,
-AoS,Cities of Sigmar,Spearhead: City of Ash,City of Ash (Freeguilds),Freeguild Grenadiers,10,,Two units of 5
+AoS,Blades of Khorne,Vanguard: Blades of Khorne,Bloodbound Gore Pilgrims,Slaughterpriest,1,Built,Spearhead general
+AoS,Blades of Khorne,Vanguard: Blades of Khorne,Bloodbound Gore Pilgrims,Blood Warriors,10,Built,Two units of 5
+AoS,Blades of Khorne,Vanguard: Blades of Khorne,Bloodbound Gore Pilgrims,Bloodreavers,10,Unbuilt,Partially built
+AoS,Blades of Khorne,Vanguard: Blades of Khorne,Bloodbound Gore Pilgrims,Mighty Skullcrushers,3,Unbuilt,Partially built
+AoS,Maggotkin of Nurgle,Spearhead: Maggotkin of Nurgle,Bleak Host,Spoilpox Scrivener,1,Primed,Spearhead general
+AoS,Maggotkin of Nurgle,Spearhead: Maggotkin of Nurgle,Bleak Host,Pusgoyle Blightlords,2,Primed,Two units of 1
+AoS,Maggotkin of Nurgle,Spearhead: Maggotkin of Nurgle,Bleak Host,Putrid Blightkings,5,Primed,
+AoS,Maggotkin of Nurgle,Spearhead: Maggotkin of Nurgle,Bleak Host,Plaguebearers,10,Primed,Two units of 5
+AoS,Fyreslayers,Spearhead: Magmic Fyrd,Magmic Fyrd,Auric Runefather on Magmadroth,1,Unbuilt,Spearhead general
+AoS,Fyreslayers,Spearhead: Magmic Fyrd,Magmic Fyrd,Auric Runesmiter,1,Unbuilt,
+AoS,Fyreslayers,Spearhead: Magmic Fyrd,Magmic Fyrd,Vulkyn Flameseekers,9,Unbuilt,
+AoS,Fyreslayers,Spearhead: Magmic Fyrd,Magmic Fyrd,Auric Hearthguard,5,Unbuilt,
+AoS,Cities of Sigmar,Spearhead: City of Ash,City of Ash (Freeguilds),Jorvan Kreel and Thexa,2,Unbuilt,Spearhead general; Thexa is a token
+AoS,Cities of Sigmar,Spearhead: City of Ash,City of Ash (Freeguilds),Mallus Forgepriest,1,Unbuilt,
+AoS,Cities of Sigmar,Spearhead: City of Ash,City of Ash (Freeguilds),Freeguild Gallants,5,Unbuilt,
+AoS,Cities of Sigmar,Spearhead: City of Ash,City of Ash (Freeguilds),Freeguild Grenadiers,10,Unbuilt,Two units of 5

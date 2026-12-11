@@ -4,10 +4,10 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 0 | 0 |
-| Built | 0 | 0 |
+| Built | 3 | 24 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
-| Not set | 8 | 50 |
+| Not set | 5 | 26 |
 | **Total** | **8** | **50** |
 
 ## Spearhead: Gnawfeast Clawpack
@@ -24,6 +24,6 @@
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Clanrats | 20 | Not set | Skaventide | Other 20 of the box's 40 |
-| Warplock Jezzails | 3 | Not set | Skaventide |  |
-| Ratling Warpblaster | 1 | Not set | Skaventide |  |
+| Clanrats | 20 | Built | Skaventide | Other 20 of the box's 40 |
+| Warplock Jezzails | 3 | Built | Skaventide |  |
+| Ratling Warpblaster | 1 | Built | Skaventide |  |
