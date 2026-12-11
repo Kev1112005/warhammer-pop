@@ -5,11 +5,11 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 56 | 278 |
+| Unbuilt | 58 | 298 |
 | Built | 29 | 139 |
 | Primed | 17 | 74 |
 | Painted | 24 | 67 |
-| Not set | 2 | 20 |
+| Not set | 0 | 0 |
 | **Total** | **128** | **578** |
 
 ## By army
@@ -20,7 +20,7 @@
 | 40k | [Chaos Space Marines](armies/40k/chaos-space-marines.md) | 46 | 0 | 0 | 0 | 0 | 46 |
 | 40k | [Drukhari](armies/40k/drukhari.md) | 0 | 10 | 0 | 0 | 0 | 10 |
 | 40k | [Grey Knights](armies/40k/grey-knights.md) | 0 | 0 | 0 | 0 | 0 | 0 |
-| 40k | [Orks](armies/40k/orks.md) | 0 | 0 | 0 | 0 | 10 | 10 |
+| 40k | [Orks](armies/40k/orks.md) | 10 | 0 | 0 | 0 | 0 | 10 |
 | 40k | [Space Wolves](armies/40k/space-wolves.md) | 34 | 0 | 0 | 0 | 0 | 34 |
 | AoS | [Blades of Khorne](armies/aos/blades-of-khorne.md) | 13 | 11 | 0 | 0 | 0 | 24 |
 | AoS | [Cities of Sigmar](armies/aos/cities-of-sigmar.md) | 18 | 0 | 0 | 0 | 0 | 18 |
@@ -33,9 +33,9 @@
 | AoS | [Skaven](armies/aos/skaven.md) | 50 | 0 | 0 | 0 | 0 | 50 |
 | AoS | [Stormcast Eternals](armies/aos/stormcast-eternals.md) | 21 | 13 | 0 | 11 | 0 | 45 |
 | Kill Team | [Angels of Death](armies/kill-team/angels-of-death.md) | 0 | 7 | 0 | 0 | 0 | 7 |
-| Kill Team | [Kommandos](armies/kill-team/kommandos.md) | 0 | 0 | 0 | 0 | 10 | 10 |
+| Kill Team | [Kommandos](armies/kill-team/kommandos.md) | 10 | 0 | 0 | 0 | 0 | 10 |
 | Kill Team | [Mandrakes](armies/kill-team/mandrakes.md) | 0 | 10 | 0 | 0 | 0 | 10 |
-| Kill Team | [Veteran Guardsmen](armies/kill-team/veteran-guardsmen.md) | 0 | 0 | 0 | 0 | 10 | 10 |
+| Kill Team | [Veteran Guardsmen](armies/kill-team/veteran-guardsmen.md) | 10 | 0 | 0 | 0 | 0 | 10 |
 | Warcry | [Lumineth Realm-lords](armies/warcry/lumineth-realm-lords.md) | 10 | 0 | 0 | 0 | 0 | 10 |
 
 State columns count models.

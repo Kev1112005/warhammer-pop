@@ -5,15 +5,15 @@ From Kill Team: Octarius; also counts toward 40k Orks
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 0 | 0 |
+| Unbuilt | 1 | 10 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
-| Not set | 1 | 10 |
+| Not set | 0 | 0 |
 | **Total** | **1** | **10** |
 
 ## Units
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Ork Kommandos | 10 | Not set | Kill Team: Octarius | Plus a Grot and a Bomb Squig; Also listed under 40k: Orks |
+| Ork Kommandos | 10 | Unbuilt | Kill Team: Octarius | Plus a Grot and a Bomb Squig; Also listed under 40k: Orks |
