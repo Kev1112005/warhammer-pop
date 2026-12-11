@@ -1,0 +1,44 @@
+name: Rebuild army pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - inventory.csv
+      - summarize.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rebuild-army-pages
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Rebuild SUMMARY.md and armies/
+        run: python3 summarize.py
+
+      - name: Commit if anything changed
+        run: |
+          git add -A SUMMARY.md armies
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Rebuild army pages from inventory.csv"
+          git push
+
+      - name: Flag rows that were skipped
+        run: python3 summarize.py --check
