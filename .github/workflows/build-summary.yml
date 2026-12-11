@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - inventory.csv
+      - armies.csv
       - summarize.py
       - .github/workflows/build-summary.yml
   workflow_dispatch:
