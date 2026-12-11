@@ -8,6 +8,7 @@ on:
       - armies.csv
       - priorities.csv
       - summarize.py
+      - docs/assets/**
       - .github/workflows/build-summary.yml
   workflow_dispatch:
 

@@ -299,186 +299,748 @@ def summary_page(units, armies, prios):
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------- web page
+# ---------------------------------------------------------------- web pages
 
-CSS = """
-:root{--bg:#fff;--fg:#1d1d1f;--muted:#6e6e73;--line:#e5e5ea;--card:#f6f6f8;
---Unbuilt:#8e8e96;--Built:#d9902b;--Primed:#3b82c4;--Painted:#2f9e5b;--NotSet:#c7c7cc}
-@media (prefers-color-scheme:dark){:root{--bg:#141416;--fg:#f2f2f4;--muted:#a1a1a8;
---line:#2c2c30;--card:#1d1d20;--NotSet:#4a4a50}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
-h1{margin:0 0 4px;font-size:1.8rem}h2{margin:48px 0 4px;font-size:1.35rem}
-h3{margin:20px 0 4px;font-size:1.05rem}
-.sub{color:var(--muted)}p.sub{margin:0 0 20px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.card{background:var(--card);border-radius:12px;padding:10px 12px;border-left:6px solid var(--c)}
-.card b{display:block;font-size:1.4rem}.card span{color:var(--muted);font-size:.85rem}
-.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line);margin:10px 0}
-.bar i{display:block;background:var(--c)}
-[hidden]{display:none!important}
-.prio{margin:20px 0;padding:12px;border:2px solid var(--Painted);border-radius:12px}
-.prio h3{margin:0 0 8px}.pitem{margin:8px 0}
-.pbadge{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--Painted);color:#fff;font-size:.75rem}
-.filters{margin:20px 0 8px;padding:12px;border:1px solid var(--line);border-radius:12px}
-.frow{margin:6px 0}.flabel{display:block;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.chips .sys{font-size:.75rem;color:var(--muted);margin:0 2px 0 6px}
-.chips button{font:inherit;font-size:.9rem;padding:6px 12px;border-radius:999px;border:1px solid var(--line);
-background:var(--card);color:var(--fg);cursor:pointer;min-height:34px}
-.chips button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.chips button .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
-#showing{margin:8px 0 0}
-.main.other{background:var(--card);color:var(--fg);border:1px solid var(--line)}
-.main{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:.75rem;vertical-align:middle}
-table{width:100%;border-collapse:collapse;margin:6px 0}
-th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-size:.85rem;color:var(--muted);font-weight:600}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-.tag{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--c);color:#fff;font-size:.8rem;white-space:nowrap}
-.tag.ns{color:var(--fg)}
-.empty{color:var(--muted)}.extra h3{color:var(--muted)}
-footer{margin-top:48px;color:var(--muted);font-size:.85rem}
-"""
+DOCS_DIR = ROOT / "docs"
 
+SYSTEM_ORDER = ["40k", "AoS", "Kill Team", "Warcry"]
 
-JS = """
-(function(){
-  var st={army:'all',state:'all',prio:'all'};
-  var groups=document.querySelectorAll('#filters .chips');
-  function read(){
-    var h=new URLSearchParams(location.hash.slice(1));
-    st.army=h.get('army')||'all'; st.state=h.get('state')||'all'; st.prio=h.get('prio')||'all';
-  }
-  function apply(){
-    var units=0,models=0;
-    groups.forEach(function(g){
-      var key=g.dataset.f, found=false;
-      g.querySelectorAll('button').forEach(function(b){var on=b.dataset.v===st[key]; if(on)found=true; b.setAttribute('aria-pressed',on);});
-      if(!found){st[key]='all'; g.querySelector('button[data-v="all"]').setAttribute('aria-pressed','true');}
-    });
-    document.querySelectorAll('section[data-army]').forEach(function(sec){
-      var armyOk=st.army==='all'||sec.dataset.army===st.army, vis=0;
-      var rows=sec.querySelectorAll('tr[data-state]');
-      rows.forEach(function(tr){
-        var ok=armyOk&&(st.state==='all'||tr.dataset.state===st.state)&&(st.prio==='all'||tr.dataset.prio);
-        tr.hidden=!ok; if(ok){vis++; if(!(st.army==='all'&&tr.dataset.cross)){units++;models+=+tr.dataset.models;}}
-      });
-      sec.querySelectorAll('.grp').forEach(function(g){g.hidden=!g.querySelector('tr[data-state]:not([hidden])');});
-      var nm=sec.querySelector('.nomatch'); if(nm) nm.hidden=!(armyOk&&rows.length&&vis===0);
-      sec.hidden=!armyOk||(st.army==='all'&&(st.state!=='all'||st.prio!=='all')&&vis===0);
-    });
-    var label=document.getElementById('showing');
-    label.textContent=(st.army==='all'&&st.state==='all'&&st.prio==='all')?'':'Showing '+units+' units, '+models+' models.';
-    var hash=[]; if(st.army!=='all')hash.push('army='+st.army); if(st.state!=='all')hash.push('state='+st.state); if(st.prio!=='all')hash.push('prio='+st.prio);
-    history.replaceState(null,'',hash.length?'#'+hash.join('&'):location.pathname+location.search);
-  }
-  groups.forEach(function(g){
-    g.addEventListener('click',function(e){
-      var b=e.target.closest('button'); if(!b)return;
-      st[g.dataset.f]=b.dataset.v; apply();
-    });
-  });
-  read(); apply();
-})();
-"""
+SYSTEM_META = {
+    "40k": {
+        "title": "Warhammer 40,000",
+        "nav": "40,000",
+        "eyebrow": "41st Millennium",
+        "tagline": "Armies of the Imperium, Chaos, and Xenos — tracked from sprue to battle-ready.",
+        "theme": "theme-40k",
+        "hero_img": "assets/hero_40k.jpg",
+        "accent": "#c89b4b",
+    },
+    "AoS": {
+        "title": "Age of Sigmar",
+        "nav": "Age of Sigmar",
+        "eyebrow": "The Mortal Realms",
+        "tagline": "Spearhead forces and warhosts across the Mortal Realms. Use Spearhead Only to filter out extra launch-box models.",
+        "theme": "theme-aos",
+        "hero_img": "assets/hero_aos.jpg",
+        "accent": "#dfb65d",
+    },
+    "Kill Team": {
+        "title": "Kill Team",
+        "nav": "Kill Team",
+        "eyebrow": "Killzone Spec-Ops",
+        "tagline": "Specialist kill teams and skirmish operatives deployed across the dark millennium.",
+        "theme": "theme-kill-team",
+        "hero_img": "assets/hero_killteam.jpg",
+        "accent": "#e0822f",
+    },
+    "Warcry": {
+        "title": "Warcry",
+        "nav": "Warcry",
+        "eyebrow": "The Eightpoints",
+        "tagline": "Skirmish warbands forged for the Eightpoints and the Gnarlwood.",
+        "theme": "theme-warcry",
+        "hero_img": "assets/hero_warcry.jpg",
+        "accent": "#d27343",
+    },
+}
+
+HOME_META = {
+    "title": "Pile of Potential",
+    "nav": "All Forces",
+    "eyebrow": "Warhammer Collection Archive",
+    "tagline": "Every miniature across Warhammer 40,000, Age of Sigmar, Kill Team, and Warcry — from grey plastic to painted.",
+    "theme": "theme-home",
+    "hero_img": "assets/hero_home.jpg",
+    "accent": "#cfa65a",
+}
+
+STATE_CSS_VAR = {
+    "Unbuilt": "var(--state-unbuilt)",
+    "Built": "var(--state-built)",
+    "Primed": "var(--state-primed)",
+    "Painted": "var(--state-painted)",
+    NOT_SET: "var(--state-not-set)",
+}
+
+FAVICON_SVG = (
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E"
+    "%3Crect width='32' height='32' rx='6' fill='%23121418'/%3E"
+    "%3Cpath d='M16 4l3.5 7.5L27 15l-7.5 3.5L16 26l-3.5-7.5L5 15l7.5-3.5z' fill='%23cfa65a'/%3E"
+    "%3C/svg%3E"
+)
+
+BRAND_ICON_SVG = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6z"/>'
+    '<circle cx="12" cy="11" r="2.2" fill="currentColor" stroke="none"/>'
+    "</svg>"
+)
+
+SEARCH_ICON_SVG = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'
+    "</svg>"
+)
+
+CHEVRON_SVG = (
+    '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="M5 7.5l5 5 5-5"/></svg>'
+)
 
 
 def esc(text) -> str:
     return html.escape(str(text))
 
 
-def cvar(state) -> str:
-    return "NotSet" if state == NOT_SET else state
+def sys_meta(system: str) -> dict:
+    if system in SYSTEM_META:
+        return SYSTEM_META[system]
+    return {
+        "title": system,
+        "nav": system,
+        "eyebrow": "Warhammer Collection",
+        "tagline": f"All logged armies and models for {system}.",
+        "theme": "theme-home",
+        "hero_img": "assets/hero_home.jpg",
+        "accent": "#cfa65a",
+    }
 
 
-def bar(units) -> str:
-    c = counts(units)
-    total = sum(m for _, m in c.values())
-    parts = "".join(
-        f'<i style="--c:var(--{cvar(s)});width:{100 * c[s][1] / total:.2f}%" title="{s}: {c[s][1]} models"></i>'
-        for s in ALL_STATES if total and c[s][1])
-    return f'<div class="bar">{parts}</div>'
+def sys_page_filename(system: str) -> str:
+    return f"{slug(system)}.html"
 
 
-def cards(units) -> str:
-    c = counts(units)
-    return '<div class="cards">' + "".join(
-        f'<div class="card" style="--c:var(--{cvar(s)})"><b>{c[s][1]}</b>{s}<br><span>{c[s][0]} units</span></div>'
-        for s in ALL_STATES) + "</div>"
+def ordered_systems(armies) -> list[str]:
+    present = {a["system"] for a in armies}
+    rank = {s: i for i, s in enumerate(SYSTEM_ORDER)}
+    return sorted(present, key=lambda s: (rank.get(s, 99), s.lower()))
 
 
-def unit_table(us) -> str:
-    rows = "".join(
-        f'<tr data-state="{slug(u["state"])}" data-models="{u["models"]}"{' data-cross="1"' if u.get("cross") or u.get("excluded") else ""}{f' data-prio="{u["prio"]}"' if u.get("prio") else ""}><td>{esc(u["unit"])}{f' <span class="pbadge">#{u["prio"]}</span>' if u.get("prio") else ""}</td><td class="n">{u["models"]}</td>'
-        f'<td><span class="tag{" ns" if u["state"] == NOT_SET else ""}" style="--c:var(--{cvar(u["state"])})">{u["state"]}</span></td>'
-        f'<td>{esc(u["box"])}</td><td>{esc(u["notes"])}</td></tr>' for u in sort_units(us))
-    return ('<table><thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box</th><th>Notes</th>'
-            f"</tr></thead><tbody>{rows}</tbody></table>")
+def sort_armies_for_web(armies):
+    return sorted(armies, key=lambda a: (not a["main"], bool(a["owner"]), a["army"].lower()))
+
+
+def system_personal_units(system: str, armies):
+    """Units owned by Kevin in a given system (including cross-listed units for that system)."""
+    out = []
+    for a in armies:
+        if a["system"] == system and not a["owner"]:
+            out.extend(a["units"])
+    return out
 
 
 def anchor(army) -> str:
     return f"{slug(army['system'])}-{slug(army['army'])}"
 
 
-def site_page(units, armies, prios) -> str:
-    total = sum(u["models"] for u in units)
+def bar_html(units, extra_class: str = "", bar_id: str = "") -> str:
     c = counts(units)
-    status = (f"{c['Painted'][1]} of {total} models painted" if total else "Nothing logged yet")
-    if c[NOT_SET][1]:
-        status += f"; {c[NOT_SET][1]} models have no state set yet"
-    body = ["<h1>Pile of potential</h1>",
-            f'<p class="sub">{len(units)} units, {total} models across {len(armies)} armies. {esc(status)}.</p>',
-            cards(units), bar(units)]
-    if prios:
-        body.append('<div class="prio"><h3>Current priorities</h3>')
-        for p in prios:
-            bits = " · ".join(x for x in (p["goal"], f"due {p['due']}" if p["due"] else "", p["notes"]) if x)
-            body += [f'<div class="pitem"><b>#{p["rank"]} {esc(p["what"])}</b> <span class="sub">{esc(p["army"]["system"])}</span>'
-                     f'<br><span class="sub">{esc(bits)}</span><br>{esc(progress(p["units"]))}{bar(p["units"])}</div>']
-        body.append("</div>")
-    army_buttons = ['<button type="button" data-v="all" aria-pressed="true">All armies</button>']
-    for system in sorted({a["system"] for a in armies}, key=lambda s: s.lower()):
-        army_buttons.append(f'<span class="sys">{esc(system)}</span>')
-        army_buttons += [f'<button type="button" data-v="{anchor(a)}" aria-pressed="false">'
-                         f'{esc(a["army"])}{" ★" if a["main"] else ""}{" ♡" if a["owner"] else ""}</button>'
-                         for a in armies if a["system"] == system]
-    present = [s for s in ALL_STATES if c[s][0]]
-    state_buttons = ['<button type="button" data-v="all" aria-pressed="true">All states</button>']
-    state_buttons += [f'<button type="button" data-v="{slug(s)}" aria-pressed="false">'
-                      f'<span class="dot" style="--c:var(--{cvar(s)})"></span>{s}</button>' for s in present]
-    body += ['<div class="filters" id="filters">',
-             '<div class="frow"><span class="flabel">Army</span><div class="chips" data-f="army">'
-             + "".join(army_buttons) + "</div></div>",
-             '<div class="frow"><span class="flabel">State</span><div class="chips" data-f="state">'
-             + "".join(state_buttons) + "</div></div>",
-             '<div class="frow"><span class="flabel">Show</span><div class="chips" data-f="prio">'
-             '<button type="button" data-v="all" aria-pressed="true">Everything</button>'
-             '<button type="button" data-v="only" aria-pressed="false">Priorities only</button></div></div>'
-             if prios else "",
-             '<p class="sub" id="showing"></p></div>']
-    for a in armies:
-        n = sum(u["models"] for u in a["units"])
-        badge = ('<span class="main">Main army</span>' if a["main"] else
-                 f'<span class="main other">{esc(a["owner"])} · not in totals</span>' if a["owner"] else "")
-        body += [f'<section id="{anchor(a)}" data-army="{anchor(a)}">',
-                 f'<h2>{esc(a["army"])}{badge}</h2>',
-                 f'<p class="sub">{esc(a["system"])} · {len(a["units"])} units, {n} models</p>']
-        if not a["units"]:
-            body += ['<p class="empty">No units logged yet.</p></section>']
-            continue
-        body += [cards(a["units"]), bar(a["units"]),
-                 '<p class="empty nomatch" hidden>No units in this army match that state.</p>']
-        for heading, us in groups(a):
-            extra = heading.startswith("Other")
-            body += [f'<div class="grp {"extra" if extra else "group"}"><h3>{esc(heading)}</h3>', unit_table(us), "</div>"]
-        body.append("</section>")
-    body.append("<footer>Built from armies.csv and inventory.csv.</footer>")
-    return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
-            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-            f"<title>Pile of potential</title><style>{CSS}</style></head>"
-            "<body><main>" + "\n".join(body) + f"</main><script>{JS}</script></body></html>\n")
+    total = sum(m for _, m in c.values())
+    parts = "".join(
+        f'<i style="--c:{STATE_CSS_VAR[s]};width:{100 * c[s][1] / total:.2f}%" '
+        f'title="{s}: {c[s][1]} models"></i>'
+        for s in ALL_STATES if total and c[s][1]
+    )
+    cls = f"bar {extra_class}".strip()
+    id_attr = f' id="{bar_id}"' if bar_id else ""
+    return f'<div class="{cls}"{id_attr}>{parts}</div>'
+
+
+def render_nav(active_page: str, all_units, armies, systems) -> str:
+    home_models = sum(u["models"] for u in all_units)
+    links = [
+        f'<a class="nav-link{" active" if active_page == "home" else ""}" href="index.html">'
+        f'<span>{esc(HOME_META["nav"])}</span>'
+        f'<span class="nav-count">{home_models}</span></a>'
+    ]
+    for sys_name in systems:
+        meta = sys_meta(sys_name)
+        sys_slug = slug(sys_name)
+        sys_models = sum(u["models"] for u in system_personal_units(sys_name, armies))
+        active = " active" if active_page == sys_slug else ""
+        links.append(
+            f'<a class="nav-link{active}" href="{sys_page_filename(sys_name)}">'
+            f'<span>{esc(meta["nav"])}</span>'
+            f'<span class="nav-count">{sys_models}</span></a>'
+        )
+    return (
+        '<header class="site-nav"><div class="nav-inner">'
+        '<a class="brand" href="index.html">'
+        f'<span class="brand-mark">{BRAND_ICON_SVG}</span>'
+        '<span class="brand-text">'
+        '<span class="brand-title">Pile of Potential</span>'
+        '<span class="brand-sub">Warhammer Archive</span>'
+        '</span></a>'
+        f'<nav class="nav-links" aria-label="Game systems">{"".join(links)}</nav>'
+        '</div></header>'
+    )
+
+
+def render_hero(meta: dict, hero_units, army_count: int) -> str:
+    c = counts(hero_units)
+    total = sum(m for _, m in c.values())
+    painted = c["Painted"][1]
+    pct = round(100 * painted / total) if total else 0
+    meta_text = (
+        f"{painted} of {total} models painted · {len(hero_units)} units across {army_count} "
+        f"{'army' if army_count == 1 else 'armies'}"
+    )
+
+    present_states = [s for s in STATES] + ([NOT_SET] if c[NOT_SET][0] else [])
+    kpi_cards = []
+    for s in present_states:
+        unit_n, model_n = c[s]
+        kpi_cards.append(
+            f'<button type="button" class="kpi-card" data-state-filter="{slug(s)}" '
+            f'aria-pressed="false" style="--c:{STATE_CSS_VAR[s]}">'
+            f'<span class="kpi-label"><span class="kpi-dot"></span>{esc(s)}</span>'
+            f'<span class="kpi-num">{model_n}</span>'
+            f'<span class="kpi-units">{unit_n} {"unit" if unit_n == 1 else "units"}</span>'
+            f'</button>'
+        )
+
+    return (
+        '<section class="hero">'
+        '<div class="hero-bg" aria-hidden="true"></div>'
+        '<div class="hero-scrim" aria-hidden="true"></div>'
+        '<div class="hero-inner">'
+        '<div class="hero-top">'
+        '<div class="hero-copy">'
+        f'<div class="hero-eyebrow">{esc(meta["eyebrow"])}</div>'
+        f'<h1>{esc(meta["title"])}</h1>'
+        f'<p class="hero-lead">{esc(meta["tagline"])}</p>'
+        '</div>'
+        '<div class="hero-progress-box">'
+        '<div class="hero-progress-head">'
+        f'<span class="hero-pct" id="hero-pct">{pct}%</span>'
+        '<span class="hero-pct-label">Battle Ready</span>'
+        '</div>'
+        f'{bar_html(hero_units, "bar-lg", "hero-bar")}'
+        f'<div class="hero-meta-line" id="hero-meta">{esc(meta_text)}</div>'
+        '</div>'
+        '</div>'
+        f'<div class="kpi-grid">{"".join(kpi_cards)}</div>'
+        '</div></section>'
+    )
+
+
+def render_priorities(prios, current_system: str | None = None) -> str:
+    scoped = [p for p in prios if not current_system or p["army"]["system"] == current_system]
+    if not scoped:
+        return ""
+    cards = []
+    for p in scoped:
+        bits = " · ".join(
+            x for x in (p["goal"], f"Due {p['due']}" if p["due"] else "", p["notes"]) if x
+        )
+        army_id = anchor(p["army"])
+        href = f"#{army_id}" if (not current_system or current_system == p["army"]["system"]) else f"{sys_page_filename(p['army']['system'])}#{army_id}"
+        cards.append(
+            '<article class="priority-card">'
+            '<div class="priority-top">'
+            f'<div class="priority-name"><span class="priority-rank">#{p["rank"]}</span>{esc(p["what"])}</div>'
+            f'<span class="priority-sys">{esc(p["army"]["system"])}</span>'
+            '</div>'
+            f'<div class="priority-meta">{esc(bits)}</div>'
+            f'{bar_html(p["units"], "bar-sm")}'
+            '<div class="priority-foot">'
+            f'<span>{esc(progress(p["units"]))}</span>'
+            f'<a class="priority-jump" href="{href}" data-jump-prio="{army_id}">Focus priority →</a>'
+            '</div>'
+            '</article>'
+        )
+    return (
+        '<section class="priorities-block" aria-label="Current hobby priorities">'
+        '<div class="priorities-head">'
+        '<h2 class="priorities-title">Current Painting Priorities</h2>'
+        '</div>'
+        f'<div class="priority-list">{"".join(cards)}</div>'
+        '</section>'
+    )
+
+
+def render_realm_portals(armies, systems) -> str:
+    cards = []
+    for sys_name in systems:
+        meta = sys_meta(sys_name)
+        sys_armies = [a for a in armies if a["system"] == sys_name]
+        personal_units = system_personal_units(sys_name, armies)
+        total = sum(u["models"] for u in personal_units)
+        c = counts(personal_units)
+        painted = c["Painted"][1]
+        pct = round(100 * painted / total) if total else 0
+        army_word = "army" if len(sys_armies) == 1 else "armies"
+        cards.append(
+            f'<a class="realm-card" href="{sys_page_filename(sys_name)}" '
+            f'style="--realm-accent:{meta["accent"]}">'
+            f'<div class="realm-card-bg" style="background-image:url(\'{meta["hero_img"]}\')" aria-hidden="true"></div>'
+            '<div class="realm-card-scrim" aria-hidden="true"></div>'
+            '<div class="realm-card-body">'
+            f'<div class="realm-card-kicker">{esc(meta["eyebrow"])}</div>'
+            f'<h3 class="realm-card-title">{esc(meta["title"])}</h3>'
+            '<div class="realm-card-stats">'
+            f'<span>{len(sys_armies)} {army_word} · {total} models</span>'
+            f'<span class="realm-card-pct">{pct}% painted</span>'
+            '</div>'
+            f'{bar_html(personal_units, "bar-sm")}'
+            f'<span class="realm-card-cta">Open {esc(meta["nav"])} archive →</span>'
+            '</div></a>'
+        )
+    return (
+        '<div class="section-heading">'
+        '<h2>Explore by Game System</h2>'
+        '<span class="section-meta">Jump into a dedicated realm view or filter the complete archive below</span>'
+        '</div>'
+        f'<div class="realm-grid">{"".join(cards)}</div>'
+    )
+
+
+def render_spearhead_panel(page_armies) -> str:
+    """Render a scannable Spearhead readiness grid for Age of Sigmar."""
+    entries = []
+    for a in sort_armies_for_web(page_armies):
+        spears = defaultdict(list)
+        for u in a["units"]:
+            if u["spearhead"]:
+                spears[u["spearhead"]].append(u)
+        for name, us in spears.items():
+            c = counts(us)
+            total = sum(u["models"] for u in us)
+            painted = c["Painted"][1]
+            unbuilt = c["Unbuilt"][1]
+            if total and painted == total:
+                status_cls, status_lbl = "ready", "Painted ✓"
+            elif total and unbuilt == total:
+                status_cls, status_lbl = "unbuilt", "Unbuilt"
+            else:
+                status_cls, status_lbl = "wip", "In Progress"
+            ranks = sorted({u["prio"] for u in us if u.get("prio")})
+            entries.append({
+                "name": name,
+                "army": a["army"],
+                "army_id": anchor(a),
+                "owner": a["owner"],
+                "units": us,
+                "total": total,
+                "painted": painted,
+                "status_cls": status_cls,
+                "status_lbl": status_lbl,
+                "ranks": ranks,
+            })
+    if not entries:
+        return ""
+
+    # Sort: Battle-ready first, then Priorities, then In Progress, then Unbuilt, keeping partner armies at end
+    order_map = {"ready": 0, "wip": 1, "unbuilt": 2}
+    entries.sort(key=lambda e: (bool(e["owner"]), 0 if e["ranks"] else 1, order_map[e["status_cls"]], e["army"].lower(), e["name"].lower()))
+
+    ready_count = sum(1 for e in entries if e["status_cls"] == "ready" and not e["owner"])
+    owned_count = sum(1 for e in entries if not e["owner"])
+
+    cards = []
+    for e in entries:
+        extra_meta = f" · {e['owner']}" if e["owner"] else ""
+        prio_tag = f' <span class="pbadge">#{e["ranks"][0]}</span>' if e["ranks"] else ""
+        cards.append(
+            f'<button type="button" class="sh-card{" sh-ready" if e["status_cls"] == "ready" else ""}" '
+            f'data-jump-army="{e["army_id"]}">'
+            '<div class="sh-card-top">'
+            f'<div><div class="sh-name">{esc(e["name"])}{prio_tag}</div>'
+            f'<div class="sh-army">{esc(e["army"])}{esc(extra_meta)}</div></div>'
+            f'<span class="sh-status {e["status_cls"]}">{e["status_lbl"]}</span>'
+            '</div>'
+            f'{bar_html(e["units"], "bar-sm")}'
+            '<div class="sh-foot">'
+            f'<span>{e["painted"]}/{e["total"]} painted</span>'
+            f'<span>{len(e["units"])} units</span>'
+            '</div></button>'
+        )
+
+    return (
+        '<section class="spearhead-panel" aria-label="Spearhead readiness overview">'
+        '<div class="spearhead-panel-head">'
+        '<h2>Spearhead Roster</h2>'
+        f'<span class="spearhead-panel-sub">{ready_count} of {owned_count} Spearheads fully painted · click any card to focus</span>'
+        '</div>'
+        f'<div class="spearhead-grid">{"".join(cards)}</div>'
+        '</section>'
+    )
+
+
+def render_filters(page_kind: str, page_armies, page_units, systems, has_prios: bool, has_spearheads: bool, owners: list[str]) -> str:
+    # Right-side quick controls: Spearhead segmented toggle + Priorities + Owner toggle
+    right_controls = []
+    if has_spearheads:
+        right_controls.append(
+            '<div class="segmented" data-filter="scope" role="group" aria-label="Model scope">'
+            '<button type="button" data-v="all" aria-pressed="true">All Models</button>'
+            '<button type="button" data-v="spearhead" aria-pressed="false">Spearhead Only</button>'
+            '<button type="button" data-v="extras" aria-pressed="false">Extras Only</button>'
+            '</div>'
+        )
+    if has_prios:
+        right_controls.append(
+            '<button type="button" class="toggle-btn prio-toggle" data-toggle="prio" aria-pressed="false">'
+            '★ Priorities only</button>'
+        )
+    if owners:
+        owner_label = f"Hide {owners[0]}'s" if len(owners) == 1 else "Hide others'"
+        right_controls.append(
+            f'<button type="button" class="toggle-btn" data-toggle="owner" aria-pressed="false">'
+            f'{esc(owner_label)}</button>'
+        )
+
+    rows = []
+
+    # Home page: clean Game System tabs + System-grouped Army boxes
+    if page_kind == "home":
+        sys_chips = ['<button type="button" class="chip" data-v="all" aria-pressed="true">All Systems</button>']
+        for s in systems:
+            m = sys_meta(s)
+            sys_chips.append(
+                f'<button type="button" class="chip" data-v="{slug(s)}" aria-pressed="false">{esc(m["nav"])}</button>'
+            )
+        rows.append(
+            '<div class="filter-row">'
+            '<span class="filter-label">Game System</span>'
+            f'<div class="chip-row" data-filter="sys">{"".join(sys_chips)}</div>'
+            '</div>'
+        )
+
+        # Cleanly grouped Army selector (no inline text soup!)
+        group_boxes = []
+        for s in systems:
+            m = sys_meta(s)
+            s_armies = sort_armies_for_web([a for a in page_armies if a["system"] == s])
+            a_btns = []
+            for a in s_armies:
+                n = sum(u["models"] for u in a["units"])
+                star = '<span class="chip-star" title="Main army">★</span>' if a["main"] else ""
+                heart = '<span title="Other owner">♡</span>' if a["owner"] else ""
+                a_btns.append(
+                    f'<button type="button" class="chip" data-v="{anchor(a)}" aria-pressed="false">'
+                    f'{star}{heart}<span>{esc(a["army"])}</span>'
+                    f'<span class="chip-count">{n}</span></button>'
+                )
+            group_boxes.append(
+                f'<div class="army-group-box" data-sys="{slug(s)}">'
+                '<div class="army-group-head">'
+                f'<span class="army-group-title">{esc(m["title"])}</span>'
+                f'<a class="army-group-link" href="{sys_page_filename(s)}">Realm page →</a>'
+                '</div>'
+                f'<div class="army-group-chips" data-filter="army">{"".join(a_btns)}</div>'
+                '</div>'
+            )
+
+        rows.append(
+            '<div class="filter-row">'
+            '<span class="filter-label">Army</span>'
+            '<div class="chip-row" data-filter="army">'
+            '<button type="button" class="chip" data-v="all" aria-pressed="true">All Armies</button>'
+            '</div>'
+            f'<div class="army-groups">{"".join(group_boxes)}</div>'
+            '</div>'
+        )
+    else:
+        # System-specific page: crisp single-system Army selector
+        s_armies = sort_armies_for_web(page_armies)
+        a_btns = ['<button type="button" class="chip" data-v="all" aria-pressed="true">All Armies</button>']
+        for a in s_armies:
+            n = sum(u["models"] for u in a["units"])
+            star = '<span class="chip-star" title="Main army">★</span>' if a["main"] else ""
+            heart = '<span title="Other owner">♡</span>' if a["owner"] else ""
+            a_btns.append(
+                f'<button type="button" class="chip" data-v="{anchor(a)}" aria-pressed="false">'
+                f'{star}{heart}<span>{esc(a["army"])}</span>'
+                f'<span class="chip-count">{n}</span></button>'
+            )
+        rows.append(
+            '<div class="filter-row">'
+            '<span class="filter-label">Army</span>'
+            f'<div class="chip-row" data-filter="army">{"".join(a_btns)}</div>'
+            '</div>'
+        )
+
+    # State filter row
+    c = counts(page_units)
+    total_models = sum(m for _, m in c.values())
+    present_states = [s for s in STATES] + ([NOT_SET] if c[NOT_SET][0] else [])
+    state_btns = [
+        f'<button type="button" class="chip" data-v="all" aria-pressed="true">'
+        f'<span>All States</span><span class="chip-count">{total_models}</span></button>'
+    ]
+    for s in present_states:
+        state_btns.append(
+            f'<button type="button" class="chip" data-v="{slug(s)}" aria-pressed="false">'
+            f'<span class="dot" style="--c:{STATE_CSS_VAR[s]}"></span>'
+            f'<span>{esc(s)}</span>'
+            f'<span class="chip-count">{c[s][1]}</span></button>'
+        )
+    rows.append(
+        '<div class="filter-row">'
+        '<span class="filter-label">Painting State</span>'
+        f'<div class="chip-row" data-filter="state">{"".join(state_btns)}</div>'
+        '</div>'
+    )
+
+    return (
+        '<section class="filter-shell" id="filters" aria-label="Filter collection">'
+        '<div class="filter-top-row">'
+        '<div class="search-wrap">'
+        f'{SEARCH_ICON_SVG}'
+        '<input type="search" id="search-input" class="search-input" '
+        'placeholder="Search units, boxes, Spearheads, notes..." autocomplete="off">'
+        '<button type="button" id="search-clear" class="search-clear" aria-label="Clear search" hidden>×</button>'
+        '</div>'
+        f'<div class="filter-controls-right">{"".join(right_controls)}</div>'
+        '</div>'
+        f'{"".join(rows)}'
+        '<div class="filter-status-bar">'
+        '<span id="showing-summary"></span>'
+        '<div class="filter-actions-inline">'
+        '<button type="button" class="link-btn" id="reset-filters" hidden>Reset filters</button>'
+        '<button type="button" class="link-btn" id="toggle-collapse-all">Collapse all</button>'
+        '</div></div></section>'
+    )
+
+
+def render_unit_table(army, us) -> str:
+    rows = []
+    for u in sort_units(us):
+        search_blob = " ".join([
+            army["system"], army["army"], u["spearhead"], u["unit"], u["box"], u["notes"], u["state"]
+        ]).lower()
+        prio_attr = ' data-prio="1"' if u.get("prio") else ""
+        cross_attr = ' data-cross="1"' if u.get("cross") else ""
+        excl_attr = ' data-excluded="1"' if u.get("excluded") else ""
+        sh_val = "1" if u["spearhead"] else "0"
+        prio_badge = f'<span class="pbadge">#{u["prio"]}</span>' if u.get("prio") else ""
+        cross_badge = '<span class="xbadge">Cross-listed</span>' if u.get("cross") else ""
+        rows.append(
+            f'<tr data-state="{slug(u["state"])}" data-models="{u["models"]}" '
+            f'data-spearhead="{sh_val}"{cross_attr}{excl_attr}{prio_attr} '
+            f'data-search="{esc(search_blob)}">'
+            f'<td class="unit-cell">{esc(u["unit"])}{prio_badge}{cross_badge}</td>'
+            f'<td class="n">{u["models"]}</td>'
+            f'<td><span class="state-pill" style="--c:{STATE_CSS_VAR[u["state"]]}">{esc(u["state"])}</span></td>'
+            f'<td class="box-cell">{esc(u["box"])}</td>'
+            f'<td class="notes-cell">{esc(u["notes"])}</td>'
+            '</tr>'
+        )
+    return (
+        '<div class="table-scroll"><table>'
+        '<thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box / Source</th><th>Notes</th></tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table></div>'
+    )
+
+
+def render_army_section(army, show_sys_badge: bool) -> str:
+    aid = anchor(army)
+    sys_slug = slug(army["system"])
+    total = sum(u["models"] for u in army["units"])
+    c = counts(army["units"])
+    pct = round(100 * c["Painted"][1] / total) if total else 0
+
+    classes = ["army-section"]
+    if army["main"]:
+        classes.append("is-main")
+    if army["owner"]:
+        classes.append("is-other-owner")
+
+    badges = []
+    if army["main"]:
+        badges.append('<span class="badge badge-main">★ Main Army</span>')
+    if army["owner"]:
+        badges.append(f'<span class="badge badge-owner">{esc(army["owner"])} · not in totals</span>')
+    if show_sys_badge:
+        badges.append(f'<span class="badge badge-sys">{esc(army["system"])}</span>')
+
+    mini_pills = "".join(
+        f'<span class="mini-pill" title="{s}"><i style="--c:{STATE_CSS_VAR[s]}"></i>{c[s][1]} {s}</span>'
+        for s in ALL_STATES if c[s][1]
+    )
+
+    notes_html = (
+        f'<p class="army-notes">{esc(army["notes"])}</p>'
+        if army["notes"] and army["notes"].lower() != "main army" else ""
+    )
+
+    if not army["units"]:
+        body_html = '<div class="army-body"><p class="empty-state">No units logged yet — coming soon.</p></div>'
+        bar_wrap = ""
+    else:
+        grps_html = []
+        for heading, us in groups(army):
+            is_extra = heading.startswith("Other")
+            is_spearhead = heading.startswith("Spearhead:")
+            grp_total = sum(u["models"] for u in us)
+            grp_painted = counts(us)["Painted"][1]
+            tag_html = (
+                '<span class="grp-tag">Spearhead</span>' if is_spearhead
+                else '<span class="grp-tag">Extras</span>' if is_extra else ""
+            )
+            display_heading = heading[len("Spearhead: "):] if is_spearhead else heading
+            grps_html.append(
+                f'<div class="grp {"extra" if is_extra else "group"}">'
+                '<div class="grp-header">'
+                f'<div class="grp-title-wrap"><h4>{esc(display_heading)}</h4>{tag_html}</div>'
+                '<div class="grp-meta">'
+                f'<span>{grp_painted}/{grp_total} painted</span>'
+                f'<div class="grp-mini-bar">{bar_html(us, "bar-sm")}</div>'
+                '</div></div>'
+                f'{render_unit_table(army, us)}'
+                '</div>'
+            )
+        bar_wrap = f'<div class="army-bar-wrap">{bar_html(army["units"], "army-bar")}</div>'
+        body_html = (
+            '<div class="army-body">'
+            '<p class="empty-state nomatch" hidden>No units in this army match the active filters.</p>'
+            f'{"".join(grps_html)}'
+            '</div>'
+        )
+
+    return (
+        f'<section id="{aid}" class="{" ".join(classes)}" data-army="{aid}" data-sys="{sys_slug}" '
+        f'data-other-owner="{"1" if army["owner"] else "0"}" data-has-units="{"1" if army["units"] else "0"}">'
+        '<div class="army-header">'
+        '<div class="army-title-block">'
+        f'<div class="army-title-line"><h3 class="army-name">{esc(army["army"])}</h3>{"".join(badges)}</div>'
+        f'<p class="army-subtitle"><span class="army-count-text">{len(army["units"])} {"unit" if len(army["units"]) == 1 else "units"} · {total} {"model" if total == 1 else "models"} · {pct}% painted</span></p>'
+        f'{notes_html}'
+        '</div>'
+        '<div class="army-header-right">'
+        f'<div class="army-mini-stats">{mini_pills}</div>'
+        f'<span class="collapse-caret" aria-hidden="true">{CHEVRON_SVG}</span>'
+        '</div></div>'
+        f'{bar_wrap}'
+        f'{body_html}'
+        '</section>'
+    )
+
+
+def render_html_doc(page_kind: str, meta: dict, page_title: str, description: str, nav_html: str, hero_html: str, main_html: str) -> str:
+    return (
+        '<!doctype html>\n'
+        '<html lang="en">\n'
+        '<head>\n'
+        '  <meta charset="utf-8">\n'
+        '  <meta name="viewport" content="width=device-width,initial-scale=1">\n'
+        f'  <title>{esc(page_title)}</title>\n'
+        f'  <meta name="description" content="{esc(description)}">\n'
+        f'  <link rel="icon" type="image/svg+xml" href="{FAVICON_SVG}">\n'
+        '  <link rel="preconnect" href="https://fonts.googleapis.com">\n'
+        '  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+        '  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">\n'
+        '  <link rel="stylesheet" href="assets/style.css">\n'
+        '</head>\n'
+        f'<body class="{meta["theme"]}" data-page="{esc(page_kind)}">\n'
+        f'{nav_html}\n'
+        f'{hero_html}\n'
+        f'<main>\n{main_html}\n</main>\n'
+        '<footer class="site-footer">'
+        '<span>Built automatically from <code>armies.csv</code>, <code>inventory.csv</code>, and <code>priorities.csv</code>.</span>'
+        '<span><a href="index.html">All Forces</a></span>'
+        '</footer>\n'
+        '<script src="assets/app.js"></script>\n'
+        '</body>\n'
+        '</html>\n'
+    )
+
+
+def build_home_page(all_units, armies, prios, systems) -> str:
+    nav_html = render_nav("home", all_units, armies, systems)
+    hero_html = render_hero(HOME_META, all_units, len(armies))
+
+    has_spearheads = any(u["spearhead"] for a in armies for u in a["units"])
+    owners = sorted({a["owner"] for a in armies if a["owner"]})
+
+    parts = [
+        render_priorities(prios),
+        render_realm_portals(armies, systems),
+        '<div class="section-heading">'
+        '<h2>Complete Collection</h2>'
+        '<span class="section-meta">Filter across every system, army, paint state, or Spearhead force</span>'
+        '</div>',
+        render_filters("home", armies, all_units, systems, bool(prios), has_spearheads, owners),
+    ]
+
+    for s in systems:
+        m = sys_meta(s)
+        s_armies = sort_armies_for_web([a for a in armies if a["system"] == s])
+        s_units = system_personal_units(s, armies)
+        s_total = sum(u["models"] for u in s_units)
+        parts.append(
+            f'<div class="system-divider" data-sys="{slug(s)}" style="--div-accent:{m["accent"]}">'
+            f'<h3 class="system-divider-title">{esc(m["title"])}</h3>'
+            '<div class="system-divider-right">'
+            f'<span>{len(s_armies)} {"army" if len(s_armies) == 1 else "armies"} · {s_total} models</span>'
+            f'<a href="{sys_page_filename(s)}">Open dedicated page →</a>'
+            '</div></div>'
+        )
+        for a in s_armies:
+            parts.append(render_army_section(a, show_sys_badge=True))
+
+    parts.append(
+        '<div class="global-empty" id="global-empty" hidden>'
+        '<h3>No matching miniatures</h3>'
+        '<p>Try clearing your search or broadening the active filters.</p>'
+        '<button type="button" class="toggle-btn" id="empty-reset-btn">Reset all filters</button>'
+        '</div>'
+    )
+
+    return render_html_doc(
+        page_kind="home",
+        meta=HOME_META,
+        page_title="Pile of Potential — Warhammer Collection Archive",
+        description="Warhammer miniature painting progress and inventory across 40k, Age of Sigmar, Kill Team, and Warcry.",
+        nav_html=nav_html,
+        hero_html=hero_html,
+        main_html="\n".join(p for p in parts if p),
+    )
+
+
+def build_system_page(system: str, all_units, armies, prios, systems) -> str:
+    meta = sys_meta(system)
+    sys_slug = slug(system)
+    page_armies = sort_armies_for_web([a for a in armies if a["system"] == system])
+    page_units = system_personal_units(system, armies)
+
+    nav_html = render_nav(sys_slug, all_units, armies, systems)
+    hero_html = render_hero(meta, page_units, len(page_armies))
+
+    has_prios = any(p["army"]["system"] == system for p in prios)
+    has_spearheads = any(u["spearhead"] for a in page_armies for u in a["units"])
+    owners = sorted({a["owner"] for a in page_armies if a["owner"]})
+
+    parts = [
+        render_priorities(prios, current_system=system),
+        render_spearhead_panel(page_armies) if has_spearheads else "",
+        render_filters(sys_slug, page_armies, page_units, systems, has_prios, has_spearheads, owners),
+    ]
+
+    for a in page_armies:
+        parts.append(render_army_section(a, show_sys_badge=False))
+
+    parts.append(
+        '<div class="global-empty" id="global-empty" hidden>'
+        '<h3>No matching miniatures</h3>'
+        '<p>Try clearing your search or broadening the active filters.</p>'
+        '<button type="button" class="toggle-btn" id="empty-reset-btn">Reset all filters</button>'
+        '</div>'
+    )
+
+    return render_html_doc(
+        page_kind=sys_slug,
+        meta=meta,
+        page_title=f"{meta['title']} — Pile of Potential",
+        description=f"Warhammer miniature inventory and painting progress for {meta['title']}.",
+        nav_html=nav_html,
+        hero_html=hero_html,
+        main_html="\n".join(p for p in parts if p),
+    )
 
 
 # ---------------------------------------------------------------- writing
@@ -508,8 +1070,19 @@ def write_all(units, armies, prios):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     SUMMARY.write_text(summary_page(units, armies, prios), encoding="utf-8")
-    SITE.parent.mkdir(parents=True, exist_ok=True)
-    SITE.write_text(site_page(units, armies, prios), encoding="utf-8")
+
+    # Build multi-page site into docs/ (preserving docs/assets/)
+    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    systems = ordered_systems(armies)
+    wanted_html = {DOCS_DIR / "index.html": build_home_page(units, armies, prios, systems)}
+    for s in systems:
+        wanted_html[DOCS_DIR / sys_page_filename(s)] = build_system_page(s, units, armies, prios, systems)
+    for old_html in DOCS_DIR.glob("*.html"):
+        if old_html not in wanted_html:
+            old_html.unlink()
+    for path, text in wanted_html.items():
+        path.write_text(text, encoding="utf-8")
+
     update_readme(prios)
 
 
