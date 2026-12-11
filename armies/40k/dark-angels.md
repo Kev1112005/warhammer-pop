@@ -5,10 +5,10 @@
 |---|---:|---:|
 | Unbuilt | 3 | 12 |
 | Built | 21 | 98 |
-| Primed | 9 | 30 |
-| Painted | 16 | 41 |
+| Primed | 10 | 35 |
+| Painted | 17 | 46 |
 | Not set | 0 | 0 |
-| **Total** | **49** | **181** |
+| **Total** | **51** | **191** |
 
 ## Units
 
@@ -47,6 +47,7 @@
 | Assault Intercessors | 10 | Primed | Indomitus (Space Marine half) |  |
 | Librarian in Phobos Armour | 1 | Primed | Librarian in Phobos Armour |  |
 | Lieutenant | 1 | Primed | Lieutenant |  |
+| Heavy Intercessors | 5 | Primed | Heavy Intercessors |  |
 | Deathwing Knights | 5 | Painted | Deathwing Knights |  |
 | Hellblasters | 10 | Painted | Hellblasters |  |
 | Inceptors | 3 | Painted | Inceptors |  |
@@ -63,3 +64,4 @@
 | Gladiator Lancer | 1 | Painted | Gladiator Lancer |  |
 | Eliminators | 3 | Painted | Eliminators |  |
 | Infiltrators | 5 | Painted | Infiltrators |  |
+| Heavy Intercessors | 5 | Painted | Heavy Intercessors |  |
