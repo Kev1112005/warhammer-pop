@@ -5,10 +5,10 @@
 |---|---:|---:|
 | Unbuilt | 3 | 12 |
 | Built | 20 | 74 |
-| Primed | 11 | 38 |
+| Primed | 12 | 48 |
 | Painted | 17 | 53 |
 | Not set | 0 | 0 |
-| **Total** | **51** | **177** |
+| **Total** | **52** | **187** |
 
 ## Units
 
@@ -43,11 +43,12 @@
 | Inner Circle Companions | 6 | Primed | Inner Circle Companions |  |
 | Ravenwing Black Knights | 3 | Primed | Ravenwing Black Knights |  |
 | Bladeguard Veterans | 6 | Primed | Indomitus (Space Marine half) + Extras |  |
-| Assault Intercessors | 10 | Primed | Indomitus (Space Marine half) |  |
+| Assault Intercessors | 15 | Primed | Indomitus (Space Marine half) + Assault Intercessors |  |
 | Eradicators | 3 | Primed | Indomitus (Space Marine half) | Partially painted |
 | Librarian in Phobos Armour | 1 | Primed | Librarian in Phobos Armour |  |
 | Lieutenant | 1 | Primed | Lieutenant |  |
 | Heavy Intercessors | 5 | Primed | Heavy Intercessors |  |
+| Intercessors | 5 | Primed | Intercessors |  |
 | Deathwing Knights | 5 | Painted | Deathwing Knights |  |
 | Hellblasters | 10 | Painted | Hellblasters |  |
 | Inceptors | 3 | Painted | Inceptors |  |
