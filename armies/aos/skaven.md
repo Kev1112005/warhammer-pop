@@ -3,10 +3,10 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 3 | 24 |
+| Unbuilt | 8 | 50 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
-| Painted | 5 | 26 |
+| Painted | 0 | 0 |
 | Not set | 0 | 0 |
 | **Total** | **8** | **50** |
 
@@ -14,11 +14,11 @@
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Clawlord on Gnaw-beast | 1 | Painted | Skaventide | Spearhead general |
-| Grey Seer | 1 | Painted | Skaventide |  |
-| Warlock Engineer | 1 | Painted | Skaventide |  |
-| Clanrats | 20 | Painted | Skaventide | Two units of 10; the Spearhead uses 20 of the box's 40 |
-| Rat Ogors | 3 | Painted | Skaventide |  |
+| Clawlord on Gnaw-beast | 1 | Unbuilt | Skaventide | Spearhead general |
+| Grey Seer | 1 | Unbuilt | Skaventide |  |
+| Warlock Engineer | 1 | Unbuilt | Skaventide |  |
+| Clanrats | 20 | Unbuilt | Skaventide | Two units of 10; the Spearhead uses 20 of the box's 40 |
+| Rat Ogors | 3 | Unbuilt | Skaventide |  |
 
 ## Other models (not in a Spearhead)
 

@@ -4,9 +4,9 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 7 | 21 |
-| Built | 8 | 24 |
+| Built | 4 | 13 |
 | Primed | 0 | 0 |
-| Painted | 0 | 0 |
+| Painted | 4 | 11 |
 | Not set | 0 | 0 |
 | **Total** | **15** | **45** |
 
@@ -14,10 +14,10 @@
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Lord-Vigilant on Gryph-stalker | 1 | Built | Skaventide | Spearhead general |
-| Lord-Veritant with Gryph-crow | 2 | Built | Skaventide |  |
-| Prosecutors | 3 | Built | Skaventide |  |
-| Liberators | 5 | Built | Skaventide | The Spearhead uses 5 of the box's 10 Liberators |
+| Lord-Vigilant on Gryph-stalker | 1 | Painted | Skaventide | Spearhead general |
+| Lord-Veritant with Gryph-crow | 2 | Painted | Skaventide |  |
+| Prosecutors | 3 | Painted | Skaventide |  |
+| Liberators | 5 | Painted | Skaventide | The Spearhead uses 5 of the box's 10 Liberators |
 
 ## Spearhead: Yndrasta's Spearhead
 

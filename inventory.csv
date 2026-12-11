@@ -1,8 +1,8 @@
 game_system,army,box,spearhead,unit_name,model_count,state,notes
-AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Lord-Vigilant on Gryph-stalker,1,Built,Spearhead general
-AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Lord-Veritant with Gryph-crow,2,Built,
-AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Prosecutors,3,Built,
-AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Liberators,5,Built,The Spearhead uses 5 of the box's 10 Liberators
+AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Lord-Vigilant on Gryph-stalker,1,Painted,Spearhead general
+AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Lord-Veritant with Gryph-crow,2,Painted,
+AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Prosecutors,3,Painted,
+AoS,Stormcast Eternals,Skaventide,Vigilant Brotherhood,Liberators,5,Painted,The Spearhead uses 5 of the box's 10 Liberators
 AoS,Stormcast Eternals,Skaventide,,Liberators,5,Built,Other 5 of the box's 10
 AoS,Stormcast Eternals,Skaventide,,Lord-Terminos with Memorian,2,Built,
 AoS,Stormcast Eternals,Skaventide,,Knight-Questor,1,Built,
@@ -14,11 +14,11 @@ AoS,Stormcast Eternals,Dominion,,Vindictors,10,Unbuilt,
 AoS,Stormcast Eternals,Dominion,,Praetors,3,Unbuilt,
 AoS,Stormcast Eternals,Dominion,,Knight-Arcanum,1,Unbuilt,
 AoS,Stormcast Eternals,Dominion,,Lord-Imperant with Gryph-hound,2,Unbuilt,
-AoS,Skaven,Skaventide,Gnawfeast Clawpack,Clawlord on Gnaw-beast,1,Painted,Spearhead general
-AoS,Skaven,Skaventide,Gnawfeast Clawpack,Grey Seer,1,Painted,
-AoS,Skaven,Skaventide,Gnawfeast Clawpack,Warlock Engineer,1,Painted,
-AoS,Skaven,Skaventide,Gnawfeast Clawpack,Clanrats,20,Painted,Two units of 10; the Spearhead uses 20 of the box's 40
-AoS,Skaven,Skaventide,Gnawfeast Clawpack,Rat Ogors,3,Painted,
+AoS,Skaven,Skaventide,Gnawfeast Clawpack,Clawlord on Gnaw-beast,1,Unbuilt,Spearhead general
+AoS,Skaven,Skaventide,Gnawfeast Clawpack,Grey Seer,1,Unbuilt,
+AoS,Skaven,Skaventide,Gnawfeast Clawpack,Warlock Engineer,1,Unbuilt,
+AoS,Skaven,Skaventide,Gnawfeast Clawpack,Clanrats,20,Unbuilt,Two units of 10; the Spearhead uses 20 of the box's 40
+AoS,Skaven,Skaventide,Gnawfeast Clawpack,Rat Ogors,3,Unbuilt,
 AoS,Skaven,Skaventide,,Clanrats,20,Unbuilt,Other 20 of the box's 40
 AoS,Skaven,Skaventide,,Warplock Jezzails,3,Unbuilt,
 AoS,Skaven,Skaventide,,Ratling Warpblaster,1,Unbuilt,

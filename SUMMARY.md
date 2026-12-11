@@ -5,10 +5,10 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 23 | 116 |
-| Built | 10 | 35 |
+| Unbuilt | 28 | 142 |
+| Built | 6 | 24 |
 | Primed | 4 | 18 |
-| Painted | 5 | 26 |
+| Painted | 4 | 11 |
 | Not set | 12 | 75 |
 | **Total** | **54** | **270** |
 
@@ -29,7 +29,7 @@
 | AoS | [Kruleboyz](armies/aos/kruleboyz.md) | 24 | 0 | 0 | 0 | 15 | 39 |
 | AoS | [Lumineth Realm-lords](armies/aos/lumineth-realm-lords.md) | 0 | 0 | 0 | 0 | 26 | 26 |
 | AoS | [Maggotkin of Nurgle](armies/aos/maggotkin-of-nurgle.md) | 0 | 0 | 18 | 0 | 0 | 18 |
-| AoS | [Skaven](armies/aos/skaven.md) | 24 | 0 | 0 | 26 | 0 | 50 |
-| AoS | [Stormcast Eternals](armies/aos/stormcast-eternals.md) | 21 | 24 | 0 | 0 | 0 | 45 |
+| AoS | [Skaven](armies/aos/skaven.md) | 50 | 0 | 0 | 0 | 0 | 50 |
+| AoS | [Stormcast Eternals](armies/aos/stormcast-eternals.md) | 21 | 13 | 0 | 11 | 0 | 45 |
 
 State columns count models.
