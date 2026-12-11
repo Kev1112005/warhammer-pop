@@ -6,18 +6,18 @@
 | Unbuilt | 3 | 24 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
-| Painted | 0 | 0 |
-| Not set | 4 | 15 |
+| Painted | 4 | 15 |
+| Not set | 0 | 0 |
 | **Total** | **7** | **39** |
 
 ## Spearhead: Swampskulka Gang
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Killaboss on Great Gnashtoof | 1 | Not set | Dominion | Spearhead general. The full Spearhead also needs a Beast-skewer Killbow (not in Dominion) |
-| Murknob with Belcha-banna | 1 | Not set | Dominion |  |
-| Gutrippaz | 10 | Not set | Dominion | Two units of 5 |
-| Man-skewer Boltboyz | 3 | Not set | Dominion |  |
+| Killaboss on Great Gnashtoof | 1 | Painted | Dominion | Spearhead general. The full Spearhead also needs a Beast-skewer Killbow (not in Dominion) |
+| Murknob with Belcha-banna | 1 | Painted | Dominion |  |
+| Gutrippaz | 10 | Painted | Dominion | Two units of 5 |
+| Man-skewer Boltboyz | 3 | Painted | Dominion |  |
 
 ## Other models (not in a Spearhead)
 

@@ -5,16 +5,16 @@
 |---|---:|---:|
 | Unbuilt | 0 | 0 |
 | Built | 0 | 0 |
-| Primed | 0 | 0 |
+| Primed | 4 | 26 |
 | Painted | 0 | 0 |
-| Not set | 4 | 26 |
+| Not set | 0 | 0 |
 | **Total** | **4** | **26** |
 
 ## Spearhead: Glittering Phalanx
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Scinari Cathallar | 1 | Not set | Spearhead: Lumineth Realm-lords | Spearhead general |
-| Vanari Bladelords | 5 | Not set | Spearhead: Lumineth Realm-lords |  |
-| Vanari Auralan Wardens | 10 | Not set | Spearhead: Lumineth Realm-lords |  |
-| Vanari Auralan Sentinels | 10 | Not set | Spearhead: Lumineth Realm-lords |  |
+| Scinari Cathallar | 1 | Primed | Spearhead: Lumineth Realm-lords | Spearhead general; partially painted |
+| Vanari Bladelords | 5 | Primed | Spearhead: Lumineth Realm-lords | Partially painted |
+| Vanari Auralan Wardens | 10 | Primed | Spearhead: Lumineth Realm-lords | Partially painted |
+| Vanari Auralan Sentinels | 10 | Primed | Spearhead: Lumineth Realm-lords | Partially painted |
