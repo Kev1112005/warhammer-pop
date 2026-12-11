@@ -3,28 +3,25 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 14 | 46 |
+| Unbuilt | 11 | 46 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
 | Not set | 0 | 0 |
-| **Total** | **14** | **46** |
+| **Total** | **11** | **46** |
 
 ## Units
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Chaos Terminators | 5 | Unbuilt | Chaos Terminator Squad |  |
-| Havocs | 5 | Unbuilt | Havocs |  |
+| Chaos Terminators | 10 | Unbuilt | Chaos Terminator Squad + Combat Patrol magazine |  |
+| Havocs | 15 | Unbuilt | Havocs + Combat Patrol magazine + Battleforce: Cult of Destruction (2026) |  |
 | Dark Apostle | 1 | Unbuilt | Combat Patrol magazine | Issue 31 |
 | Legionaries | 10 | Unbuilt | Combat Patrol magazine | Issues 33-34 |
-| Havocs | 5 | Unbuilt | Combat Patrol magazine | Issues 35-36 |
 | Helbrute | 1 | Unbuilt | Combat Patrol magazine | Issues 37-38 |
-| Chaos Terminators | 5 | Unbuilt | Combat Patrol magazine | Issue 40 |
 | Daemon Prince | 1 | Unbuilt | Combat Patrol magazine premium set | Premium subscriber gift |
 | Warpsmith | 1 | Unbuilt | Battleforce: Cult of Destruction (2026) |  |
 | Defiler | 1 | Unbuilt | Battleforce: Cult of Destruction (2026) |  |
 | Venomcrawler | 1 | Unbuilt | Battleforce: Cult of Destruction (2026) |  |
 | Obliterators | 2 | Unbuilt | Battleforce: Cult of Destruction (2026) |  |
-| Havocs | 5 | Unbuilt | Battleforce: Cult of Destruction (2026) |  |
 | Mutilators | 3 | Unbuilt | Battleforce: Cult of Destruction (2026) |  |

@@ -5,12 +5,12 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 57 | 267 |
-| Built | 22 | 68 |
-| Primed | 16 | 72 |
+| Unbuilt | 54 | 267 |
+| Built | 21 | 68 |
+| Primed | 15 | 72 |
 | Painted | 16 | 53 |
 | Not set | 0 | 0 |
-| **Total** | **111** | **460** |
+| **Total** | **106** | **460** |
 
 ## By army
 

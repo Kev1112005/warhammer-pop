@@ -50,6 +50,8 @@ AoS,Skaven,Skaventide,Gnawfeast Clawpack,Clanrats,20,Primed,Two units of 10
 
 On each Age of Sigmar army page, units with a `spearhead` value come first, grouped by Spearhead. Everything else is listed underneath as **Other models (not in a Spearhead)**. That's how the extra models from the Skaventide and Dominion launch boxes are kept apart.
 
+Rows for the same unit in the same state are combined into one line on the pages, whatever box they came from. The Box column then lists every source, for example `Indomitus (Space Marine half) + Extras`. Rows stay separate only when they sit in different sections (a Spearhead and the extras below it).
+
 If part of a unit is further along than the rest (say 5 of 10 painted), split it into two rows with the same unit name.
 
 ## Adding or updating a unit

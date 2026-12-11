@@ -86,10 +86,29 @@ def read_inventory(problems):
     return units
 
 
+def merge(rows):
+    """One row per army + Spearhead section + unit + state, whatever box the models came from."""
+    merged = {}
+    for u in rows:
+        key = (u["system"], u["army"], u["spearhead"], u["unit"].strip().lower(), u["state"])
+        if key in merged:
+            merged[key]["models"] += u["models"]
+        else:
+            merged[key] = dict(u, boxes=[], note_list=[])
+        m = merged[key]
+        for field, src in (("boxes", u["box"]), ("note_list", u["notes"])):
+            if src and src not in m[field]:
+                m[field].append(src)
+    for m in merged.values():
+        m["box"] = " + ".join(m.pop("boxes"))
+        m["notes"] = "; ".join(m.pop("note_list"))
+    return list(merged.values())
+
+
 def load():
     problems = []
     armies = read_armies(problems)
-    units = read_inventory(problems)
+    units = merge(read_inventory(problems))
     for u in units:
         key = (u["system"], u["army"])
         if key not in armies:
