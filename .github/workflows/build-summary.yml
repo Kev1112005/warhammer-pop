@@ -19,16 +19,21 @@ jobs:
   rebuild:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      # This repository uses SHA-256 object IDs, which actions/checkout can't
+      # fetch, so clone it directly. Python 3 is already on the runner.
+      - name: Clone the repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" \
+            "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
 
       - name: Rebuild SUMMARY.md and armies/
+        working-directory: repo
         run: python3 summarize.py
 
       - name: Commit if anything changed
+        working-directory: repo
         run: |
           git add -A SUMMARY.md armies
           if git diff --cached --quiet; then
@@ -38,7 +43,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Rebuild army pages from inventory.csv"
-          git push
+          git push origin "HEAD:$GITHUB_REF_NAME"
 
       - name: Flag rows that were skipped
+        working-directory: repo
         run: python3 summarize.py --check
