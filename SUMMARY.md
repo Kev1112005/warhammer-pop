@@ -5,11 +5,11 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 28 | 142 |
+| Unbuilt | 32 | 176 |
 | Built | 6 | 24 |
 | Primed | 8 | 44 |
 | Painted | 8 | 26 |
-| Not set | 4 | 34 |
+| Not set | 0 | 0 |
 | **Total** | **54** | **270** |
 
 ## By army
@@ -25,7 +25,7 @@
 | AoS | [Blades of Khorne](armies/aos/blades-of-khorne.md) | 13 | 11 | 0 | 0 | 0 | 24 |
 | AoS | [Cities of Sigmar](armies/aos/cities-of-sigmar.md) | 18 | 0 | 0 | 0 | 0 | 18 |
 | AoS | [Fyreslayers](armies/aos/fyreslayers.md) | 16 | 0 | 0 | 0 | 0 | 16 |
-| AoS | [Gloomspite Gitz](armies/aos/gloomspite-gitz.md) | 0 | 0 | 0 | 0 | 34 | 34 |
+| AoS | [Gloomspite Gitz](armies/aos/gloomspite-gitz.md) | 34 | 0 | 0 | 0 | 0 | 34 |
 | AoS | [Kruleboyz](armies/aos/kruleboyz.md) | 24 | 0 | 0 | 15 | 0 | 39 |
 | AoS | [Lumineth Realm-lords](armies/aos/lumineth-realm-lords.md) | 0 | 0 | 26 | 0 | 0 | 26 |
 | AoS | [Maggotkin of Nurgle](armies/aos/maggotkin-of-nurgle.md) | 0 | 0 | 18 | 0 | 0 | 18 |

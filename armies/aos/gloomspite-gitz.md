@@ -3,18 +3,18 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 0 | 0 |
+| Unbuilt | 4 | 34 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
-| Not set | 4 | 34 |
+| Not set | 0 | 0 |
 | **Total** | **4** | **34** |
 
 ## Spearhead: Bad Moon Madmob
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Loonboss | 1 | Not set | Spearhead: Gloomspite Gitz | Spearhead general |
-| Moonclan Stabbas | 20 | Not set | Spearhead: Gloomspite Gitz | Two units of 10 |
-| Squig Hoppers | 10 | Not set | Spearhead: Gloomspite Gitz | Two units of 5 |
-| Rockgut Troggoths | 3 | Not set | Spearhead: Gloomspite Gitz |  |
+| Loonboss | 1 | Unbuilt | Spearhead: Gloomspite Gitz | Spearhead general |
+| Moonclan Stabbas | 20 | Unbuilt | Spearhead: Gloomspite Gitz | Two units of 10 |
+| Squig Hoppers | 10 | Unbuilt | Spearhead: Gloomspite Gitz | Two units of 5 |
+| Rockgut Troggoths | 3 | Unbuilt | Spearhead: Gloomspite Gitz |  |
