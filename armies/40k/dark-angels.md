@@ -4,11 +4,11 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 2 | 11 |
-| Built | 26 | 73 |
+| Built | 24 | 67 |
 | Primed | 5 | 12 |
-| Painted | 3 | 18 |
+| Painted | 4 | 19 |
 | Not set | 0 | 0 |
-| **Total** | **36** | **114** |
+| **Total** | **35** | **109** |
 
 ## Units
 
@@ -16,7 +16,7 @@
 |---|---:|---|---|---|
 | Land Raider Crusader | 1 | Unbuilt | Land Raider Crusader |  |
 | Deathwing Knights | 10 | Unbuilt | Deathwing Knights | With swords |
-| Captain in Terminator Armour | 1 | Built | Captain in Terminator Armour | May be the Leviathan one |
+| Captain in Terminator Armour | 1 | Built | Captain in Terminator Armour | Power fist |
 | Deathwing Knights | 5 | Built | Deathwing Knights |  |
 | Deathwing Terminators | 10 | Built | Deathwing Terminators | Two squads |
 | Captain with Relic Shield | 1 | Built | Captain with Relic Shield | May be the Indomitus one |
@@ -29,10 +29,8 @@
 | Librarian in Terminator Armour | 1 | Built | Leviathan (Space Marine half) |  |
 | Lieutenant with Combi-weapon | 1 | Built | Leviathan (Space Marine half) |  |
 | Apothecary Biologis | 1 | Built | Leviathan (Space Marine half) |  |
-| Terminator Squad | 5 | Built | Leviathan (Space Marine half) |  |
-| Sternguard Veteran Squad | 5 | Built | Leviathan (Space Marine half) |  |
+| Sternguard Veteran Squad | 5 | Built | Leviathan (Space Marine half) | Kevin has 5 left |
 | Infernus Squad | 10 | Built | Leviathan (Space Marine half) |  |
-| Ballistus Dreadnought | 1 | Built | Leviathan (Space Marine half) |  |
 | Captain with Relic Shield | 1 | Built | Indomitus (Space Marine half) |  |
 | Lieutenant with Storm Shield | 1 | Built | Indomitus (Space Marine half) |  |
 | Chaplain | 1 | Built | Indomitus (Space Marine half) |  |
@@ -50,3 +48,4 @@
 | Deathwing Knights | 5 | Painted | Deathwing Knights |  |
 | Hellblasters | 10 | Painted | Hellblasters |  |
 | Inceptors | 3 | Painted | Inceptors |  |
+| Ballistus Dreadnought | 1 | Painted | Leviathan (Space Marine half) |  |
