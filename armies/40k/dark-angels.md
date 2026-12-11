@@ -4,11 +4,11 @@
 | State | Units | Models |
 |---|---:|---:|
 | Unbuilt | 3 | 12 |
-| Built | 21 | 98 |
+| Built | 21 | 99 |
 | Primed | 10 | 35 |
 | Painted | 17 | 46 |
 | Not set | 0 | 0 |
-| **Total** | **51** | **191** |
+| **Total** | **51** | **192** |
 
 ## Units
 
@@ -21,7 +21,7 @@
 | Deathwing Knights | 5 | Built | Deathwing Knights |  |
 | Deathwing Terminators | 10 | Built | Deathwing Terminators | Two squads |
 | Land Speeder Vengeance | 1 | Built | Land Speeder Vengeance |  |
-| Captain in Gravis Armour | 1 | Built | Captain in Gravis Armour |  |
+| Captain in Gravis Armour | 2 | Built | Captain in Gravis Armour |  |
 | Librarian | 1 | Built | Librarian | Power armour on foot |
 | Librarian in Terminator Armour | 1 | Built | Leviathan (Space Marine half) |  |
 | Sternguard Veterans | 5 | Built | Leviathan (Space Marine half) | Kevin has 5 left |
