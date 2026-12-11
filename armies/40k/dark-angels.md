@@ -3,21 +3,22 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 2 | 2 |
-| Built | 20 | 84 |
+| Unbuilt | 3 | 12 |
+| Built | 20 | 74 |
 | Primed | 11 | 38 |
 | Painted | 17 | 53 |
 | Not set | 0 | 0 |
-| **Total** | **50** | **177** |
+| **Total** | **51** | **177** |
 
 ## Units
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
 | Land Raider Crusader | 1 | Unbuilt | Land Raider Crusader |  |
+| Deathwing Knights | 10 | Unbuilt | Deathwing Knights | With swords |
 | Apothecary Biologis | 1 | Unbuilt | Leviathan (Space Marine half) |  |
-| Deathwing Knights | 15 | Built | Deathwing Knights | With swords |
 | Captain in Terminator Armour | 2 | Built | Captain in Terminator Armour + Leviathan (Space Marine half) | One has a power fist |
+| Deathwing Knights | 5 | Built | Deathwing Knights |  |
 | Deathwing Terminators | 10 | Built | Deathwing Terminators | Two squads |
 | Land Speeder Vengeance | 1 | Built | Land Speeder Vengeance |  |
 | Captain in Gravis Armour | 2 | Built | Captain in Gravis Armour |  |
