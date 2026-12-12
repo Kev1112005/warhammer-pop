@@ -11,19 +11,19 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 58 | 298 |
+| Unbuilt | 62 | 334 |
 | Built | 28 | 113 |
 | Primed | 20 | 92 |
 | Painted | 25 | 79 |
 | Not set | 0 | 0 |
-| **Total** | **131** | **582** |
+| **Total** | **135** | **618** |
 
 ## By army
 
 | Game | Army | Unbuilt | Built | Primed | Painted | Not set | Models |
 |---|---|---:|---:|---:|---:|---:|---:|
 | 40k | [Dark Angels (main army)](armies/40k/dark-angels.md) | 12 | 72 | 48 | 53 | 0 | 185 |
-| 40k | [Chaos Space Marines](armies/40k/chaos-space-marines.md) | 46 | 0 | 0 | 0 | 0 | 46 |
+| 40k | [Chaos Space Marines](armies/40k/chaos-space-marines.md) | 51 | 0 | 0 | 0 | 0 | 51 |
 | 40k | [Drukhari](armies/40k/drukhari.md) | 0 | 10 | 0 | 0 | 0 | 10 |
 | 40k | [Grey Knights](armies/40k/grey-knights.md) | 0 | 0 | 0 | 0 | 0 | 0 |
 | 40k | [Necrons](armies/40k/necrons.md) | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -34,6 +34,7 @@
 | AoS | [Daughters of Khaine (Kevin's wife, not in totals)](armies/aos/daughters-of-khaine.md) | 0 | 0 | 21 | 0 | 0 | 21 |
 | AoS | [Fyreslayers](armies/aos/fyreslayers.md) | 16 | 0 | 0 | 0 | 0 | 16 |
 | AoS | [Gloomspite Gitz](armies/aos/gloomspite-gitz.md) | 34 | 0 | 0 | 0 | 0 | 34 |
+| AoS | [Hedonites of Slaanesh](armies/aos/hedonites-of-slaanesh.md) | 31 | 0 | 0 | 0 | 0 | 31 |
 | AoS | [Kruleboyz](armies/aos/kruleboyz.md) | 24 | 0 | 0 | 15 | 0 | 39 |
 | AoS | [Lumineth Realm-lords](armies/aos/lumineth-realm-lords.md) | 0 | 0 | 26 | 0 | 0 | 26 |
 | AoS | [Maggotkin of Nurgle](armies/aos/maggotkin-of-nurgle.md) | 0 | 0 | 18 | 0 | 0 | 18 |

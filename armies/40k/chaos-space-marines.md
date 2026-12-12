@@ -3,18 +3,18 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 11 | 46 |
+| Unbuilt | 11 | 51 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
 | Not set | 0 | 0 |
-| **Total** | **11** | **46** |
+| **Total** | **11** | **51** |
 
 ## Units
 
 | Unit | Models | State | Box | Notes |
 |---|---:|---|---|---|
-| Chaos Terminators | 10 | Unbuilt | Chaos Terminator Squad + Combat Patrol magazine |  |
+| Chaos Terminators | 15 | Unbuilt | Chaos Terminator Squad + Combat Patrol magazine |  |
 | Havocs | 15 | Unbuilt | Havocs + Combat Patrol magazine + Battleforce: Cult of Destruction (2026) |  |
 | Dark Apostle | 1 | Unbuilt | Combat Patrol magazine | Issue 31 |
 | Legionaries | 10 | Unbuilt | Combat Patrol magazine | Issues 33-34 |
