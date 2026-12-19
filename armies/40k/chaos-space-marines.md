@@ -3,12 +3,12 @@
 
 | State | Units | Models |
 |---|---:|---:|
-| Unbuilt | 11 | 51 |
+| Unbuilt | 12 | 52 |
 | Built | 0 | 0 |
 | Primed | 0 | 0 |
 | Painted | 0 | 0 |
 | Not set | 0 | 0 |
-| **Total** | **11** | **51** |
+| **Total** | **12** | **52** |
 
 ## Units
 
@@ -25,3 +25,4 @@
 | Venomcrawler | 1 | Unbuilt | Battleforce: Cult of Destruction (2026) |  |
 | Obliterators | 2 | Unbuilt | Battleforce: Cult of Destruction (2026) |  |
 | Mutilators | 3 | Unbuilt | Battleforce: Cult of Destruction (2026) |  |
+| Cypher | 1 | Unbuilt | Cypher |  |
