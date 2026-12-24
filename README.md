@@ -27,7 +27,13 @@ A priority can also have a week-by-week build plan. Put it in `plans/<name>.csv`
 - `checkpoint`: a date to check progress against (`date` and `text`).
 - `tip`: a short tip (`text` only).
 
-The plan page also lists the priority's units with their current state from `inventory.csv`, so the progress bar moves as you update states.
+The plan page also lists the priority's units with their current state from `inventory.csv`, so the progress bar moves as you update states, along with live countdowns, weekly pace estimates (models/week and hours/week), and `localStorage`-persisted week/checkpoint tick boxes.
+
+## Interactive web features
+
+- **Tonight's Hobby Picker** (`docs/index.html`): pick your available time (**30 min**, **60 min**, **90+ min**) and focus (**Smart Pick**, **Priority First**, **Build / Clip**, **Prime**, **Paint Batch**, **Quick Win**) to get a concrete next hobby session, shuffle alternatives, and jump straight to the unit's army table.
+- **Collection Timeline** (`docs/index.html`): an interactive SVG stacked-bar chart built automatically from the git history of `inventory.csv`, with a **Models / Share** toggle and per-commit breakdown on hover, tap, or keyboard focus.
+- **Plan countdown, pace, and checklist** (`docs/plan-*.html` & priority cards): browser-side countdowns to the finish-by checkpoint and event date, required weekly models/hours pace against the plan's capacity, and tick boxes saved locally in the browser.
 
 ## The states
 
@@ -87,13 +93,15 @@ Edit the CSVs in GitHub's web editor, Excel, Numbers or any text editor, and com
 
 ## Rebuilding
 
-**Automatically:** every push to `main` that changes either CSV runs the *Rebuild army pages* GitHub Action. It regenerates `SUMMARY.md`, `armies/` and `docs/index.html`, commits them back, and publishes the web page to GitHub Pages. If a row has a typo (an unknown state, or a model count that isn't a number), that row is skipped and the run is marked failed so you notice. You can also start it by hand from the Actions tab.
+**Automatically:** every push to `main` that changes the CSVs, plans, or generator runs the *Rebuild army pages* GitHub Action with full git history. It regenerates `SUMMARY.md`, `armies/`, and `docs/` (including `docs/assets/hobby.css` and `docs/assets/hobby.js`), commits them back, checks the CSVs, runs the unit tests, and publishes the web page to GitHub Pages. Pull requests from branches in this repository run the *Test and auto-merge* workflow and merge automatically into `main` (triggering a rebuild and GitHub Pages deploy) once checks pass, with no manual review required. If a row has a typo (an unknown state, or a model count that isn't a number), that row is skipped and the run is marked failed so you notice. You can also start it by hand from the Actions tab.
 
 **Locally:**
 
 ```sh
-python3 summarize.py          # rebuild everything and print totals
-python3 summarize.py --check  # only check the CSVs for typos
+python3 summarize.py                       # rebuild everything and print totals
+python3 summarize.py --check               # only check the CSVs for typos
+python3 summarize.py --history-repo PATH   # take the Collection Timeline from another checkout
+python3 -m unittest test_summarize.py -v   # run the test suite
 ```
 
 It uses only the Python standard library. Open `docs/index.html` in a browser to preview the web page. Don't edit generated files by hand; the next rebuild overwrites them.

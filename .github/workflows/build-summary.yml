@@ -9,8 +9,12 @@ on:
       - priorities.csv
       - plans/**
       - summarize.py
+      - test_summarize.py
       - docs/assets/**
       - .github/workflows/build-summary.yml
+  workflow_run:
+    workflows: ["Test and auto-merge"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -24,15 +28,20 @@ concurrency:
 
 jobs:
   rebuild:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest
     steps:
       # This repository uses SHA-256 object IDs, which actions/checkout can't
-      # fetch, so clone it directly. Python 3 is already on the runner.
+      # fetch, so clone it directly. Full history (no --depth 1) is required so
+      # summarize.py can build the Collection Timeline from inventory.csv commits.
+      # Python 3 is already on the runner.
       - name: Clone the repository
         env:
           TOKEN: ${{ github.token }}
         run: |
-          git clone --depth 1 --branch "$GITHUB_REF_NAME" \
+          git clone --branch "$GITHUB_REF_NAME" \
             "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
 
       - name: Rebuild SUMMARY.md, armies/ and docs/
@@ -60,6 +69,10 @@ jobs:
       - name: Flag rows that were skipped
         working-directory: repo
         run: python3 summarize.py --check
+
+      - name: Run unit tests
+        working-directory: repo
+        run: python3 -m unittest test_summarize.py -v
 
   deploy:
     needs: rebuild

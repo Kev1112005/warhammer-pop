@@ -1,0 +1,517 @@
+#!/usr/bin/env python3
+"""Tests for summarize.py: the CSV check, the generated pages, Tonight's Hobby Picker
+data, the git history timeline, and the countdown and pace sums.
+
+Run from this folder:  python3 -m unittest test_summarize.py -v
+
+Pages are generated in a temporary copy of the project, so running the tests never
+touches docs/, armies/, SUMMARY.md or README.md here.
+"""
+import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections import Counter
+from html.parser import HTMLParser
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import summarize as S  # noqa: E402
+
+REPO = HERE
+TONIGHT = datetime.date(2026, 12, 24)
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+# ---------------------------------------------------------------- helpers
+
+class TagChecker(HTMLParser):
+    """Records unclosed, stray and mismatched tags, and duplicate ids."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack, self.errors, self.ids = [], [], Counter()
+
+    def _ids(self, attrs):
+        for k, v in attrs:
+            if k == "id":
+                self.ids[v] += 1
+
+    def handle_starttag(self, tag, attrs):
+        self._ids(attrs)
+        if tag not in VOID:
+            self.stack.append((tag, self.getpos()))
+
+    def handle_startendtag(self, tag, attrs):  # <rect ... /> and friends
+        self._ids(attrs)
+
+    def handle_endtag(self, tag):
+        if tag in VOID:
+            return
+        if not self.stack:
+            self.errors.append(f"stray </{tag}> at {self.getpos()}")
+            return
+        open_tag, pos = self.stack.pop()
+        if open_tag != tag:
+            self.errors.append(f"<{open_tag}> opened at {pos} closed by </{tag}> at {self.getpos()}")
+
+
+def tag_problems(text):
+    p = TagChecker()
+    p.feed(text)
+    p.close()
+    problems = list(p.errors)
+    problems += [f"unclosed <{t}> opened at {pos}" for t, pos in p.stack]
+    problems += [f"duplicate id {i!r}" for i, n in p.ids.items() if n > 1]
+    return problems
+
+
+def json_block(text, element_id):
+    m = re.search(rf'<script type="application/json" id="{element_id}">(.*?)</script>', text, re.S)
+    if not m:
+        raise AssertionError(f"no {element_id} block")
+    return json.loads(m.group(1))
+
+
+def run(cmd, cwd):
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+
+
+def make_repo(path: Path, versions, armies_csv=None):
+    """A throwaway git repository with one commit per inventory.csv version."""
+    path.mkdir(parents=True, exist_ok=True)
+    git = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q", str(path)], check=True)
+    if armies_csv:
+        (path / "armies.csv").write_text(armies_csv, encoding="utf-8")
+    for i, (message, text) in enumerate(versions):
+        (path / "inventory.csv").write_text(text, encoding="utf-8")
+        subprocess.run(git + ["-C", str(path), "add", "-A"], check=True)
+        env = dict(os.environ, GIT_COMMITTER_DATE=f"2026-12-{10 + i:02d}T20:00:00+00:00",
+                   GIT_AUTHOR_DATE=f"2026-12-{10 + i:02d}T20:00:00+00:00")
+        subprocess.run(git + ["-C", str(path), "commit", "-q", "-m", message], check=True, env=env)
+    return path
+
+
+HEADER = "game_system,army,box,spearhead,unit_name,model_count,state,notes,also_in\n"
+V1 = HEADER + "40k,Dark Angels,Box,,Intercessors,10,Unbuilt,\n40k,Dark Angels,Box,,Hellblasters,10,Built,\n"
+V2 = HEADER + "40k,Dark Angels,Box,,Intercessors,10,Primed,\n40k,Dark Angels,Box,,Hellblasters,10,Painted,\n"
+V2_NOTES = V2.replace("Painted,\n", "Painted,Lovely\n")  # notes-only edit: same totals
+V3 = V2 + "AoS,Daughters of Khaine,Spearhead,Heartflayer Troupe,Witch Aelves,10,Primed,wife's\n" \
+          "AoS,Fyreslayers,Spearhead,Magmic Fyrd,Vulkyn Flameseekers,9,Built,\n"
+
+
+def copy_project(dest: Path):
+    for name in ("summarize.py", "armies.csv", "inventory.csv", "priorities.csv", "README.md"):
+        shutil.copy2(HERE / name, dest / name)
+    shutil.copytree(HERE / "plans", dest / "plans")
+    (dest / "docs").mkdir()
+    shutil.copytree(HERE / "docs" / "assets", dest / "docs" / "assets",
+                    ignore=shutil.ignore_patterns("hobby.css", "hobby.js"))
+
+
+# ---------------------------------------------------------------- --check
+
+class CheckTests(unittest.TestCase):
+    def test_check_passes_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            copy_project(tmp)
+            r = run([sys.executable, "summarize.py", "--check"], tmp)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stderr, "")
+            self.assertFalse((tmp / "SUMMARY.md").exists())
+            self.assertFalse((tmp / "docs" / "index.html").exists())
+            self.assertFalse((tmp / "docs" / "assets" / "hobby.js").exists())
+
+    def test_check_flags_bad_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            copy_project(tmp)
+            with (tmp / "inventory.csv").open("a", encoding="utf-8") as f:
+                f.write("40k,Dark Angels,Box,,Typo Squad,ten,Paintd,\n")
+            r = run([sys.executable, "summarize.py", "--check"], tmp)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("is not one of", r.stderr)
+
+    def test_help_mentions_history_flag(self):
+        r = run([sys.executable, "summarize.py", "--help"], HERE)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("--history-repo", r.stdout)
+
+
+# ---------------------------------------------------------------- full generation
+
+class GeneratedSiteTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.tmp = Path(cls._tmp.name)
+        cls.proj = cls.tmp / "project"
+        cls.proj.mkdir()
+        copy_project(cls.proj)
+        cls.repo = make_repo(cls.tmp / "history", [("first", V1), ("second", V2), ("third", V3)])
+        cls.result = run([sys.executable, "summarize.py", "--history-repo", str(cls.repo)], cls.proj)
+        cls.docs = cls.proj / "docs"
+        cls.pages = {p.name: p.read_text(encoding="utf-8") for p in cls.docs.glob("*.html")}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_run_succeeds(self):
+        self.assertEqual(self.result.returncode, 0, self.result.stderr)
+        self.assertIn("Timeline: 4 snapshots", self.result.stdout)  # 3 commits + the working copy
+        self.assertIn("models to paint by Mar 28", self.result.stdout)
+
+    def test_all_pages_and_assets_written(self):
+        for name in ("index.html", "40k.html", "aos.html", "kill-team.html", "warcry.html", "plan-magmic-fyrd.html"):
+            self.assertIn(name, self.pages)
+        for asset in ("hobby.css", "hobby.js", "style.css", "app.js"):
+            self.assertTrue((self.docs / "assets" / asset).exists(), asset)
+        self.assertEqual((self.docs / "assets" / "hobby.js").read_text(encoding="utf-8"), S.HOBBY_JS)
+
+    def test_no_broken_or_unclosed_tags(self):
+        for name, text in self.pages.items():
+            with self.subTest(page=name):
+                self.assertEqual(tag_problems(text), [])
+                self.assertTrue(text.startswith("<!doctype html>"))
+                self.assertIn('href="assets/hobby.css"', text)
+                self.assertIn('src="assets/hobby.js"', text)
+
+    def test_existing_pages_still_complete(self):
+        index = self.pages["index.html"]
+        _, armies, problems = S.load()
+        prios = S.load_priorities(armies, problems)
+        self.assertIn("Current Painting Priorities", index)
+        self.assertIn("Complete Collection", index)
+        self.assertEqual(index.count('class="army-section'), len(armies))
+        self.assertIn('src="assets/app.js"', index)
+        self.assertTrue((self.proj / "SUMMARY.md").exists())
+        self.assertTrue((self.proj / "armies" / "40k" / "dark-angels.md").exists())
+        self.assertIn(S.progress(prios[0]["units"]), (self.proj / "README.md").read_text(encoding="utf-8"))
+
+    def test_hobby_picker_panel_and_json(self):
+        index = self.pages["index.html"]
+        self.assertIn('id="hobby-picker"', index)
+        for value in ("30", "60", "120"):
+            self.assertIn(f'data-pick-time="{value}"', index)
+        for focus in ("smart", "priority", "build", "prime", "paint", "quick"):
+            self.assertIn(f'data-pick-focus="{focus}"', index)
+        data = json_block(index, "hobby-data")
+        self.assertEqual(set(data), {"minutes", "states", "units", "plans"})
+        units = data["units"]
+        self.assertGreater(len(units), 50)
+        ids = [u["id"] for u in units]
+        self.assertEqual(len(ids), len(set(ids)))
+        section_ids = set(re.findall(r'<section id="([^"]+)" class="army-section', index))
+        for u in units:
+            self.assertNotEqual(u["state"], "Painted")
+            self.assertNotEqual(u["army"], "Daughters of Khaine")  # Kevin's wife's
+            self.assertIn(u["step"], ("Build", "Prime", "Paint", "Check"))
+            self.assertIn(u["armyId"], section_ids)
+            self.assertTrue(u["sysHref"].endswith("#" + u["armyId"]))
+            self.assertGreater(u["stepMin"], 0)
+            self.assertGreaterEqual(u["leftMin"], u["stepMin"])
+        fyrd = [u for u in units if u["spearhead"] == "Magmic Fyrd"]
+        self.assertEqual(sum(u["models"] for u in fyrd), 16)
+        self.assertTrue(all(u["prio"] == 1 and u["plan"] == "magmic-fyrd" for u in fyrd))
+        self.assertTrue(any(u["main"] and u["army"] == "Dark Angels" and u["step"] == "Paint" for u in units))
+        plan = data["plans"][0]
+        self.assertEqual(plan["href"], "plan-magmic-fyrd.html")
+        week = next(w for w in plan["weeks"] if w["start"] == "2026-12-21")
+        self.assertEqual(week["steps"], ["Build"])
+        self.assertEqual([i for i in week["units"] if "flameseekers" in i], week["units"])
+        self.assertEqual(len(week["units"]), 1)
+
+    def test_timeline_on_home_page(self):
+        index = self.pages["index.html"]
+        self.assertIn('id="collection-timeline"', index)
+        self.assertEqual(index.count('class="tl-col"'), 4)
+        snaps = json_block(index, "timeline-data")
+        self.assertEqual([s["subject"] for s in snaps[:3]], ["first", "second", "third"])
+        self.assertEqual(snaps[2]["counts"]["Built"], 9)  # Daughters of Khaine left out
+        self.assertEqual(snaps[2]["total"], 29)
+        # The project's inventory.csv isn't committed in that repo, so it closes the chart as "Now",
+        # and the last bar always matches the totals on the page.
+        units, _, _ = S.load()
+        c = S.counts(units)
+        self.assertEqual(snaps[-1]["when"], "Now")
+        self.assertEqual(snaps[-1]["total"], sum(u["models"] for u in units))
+        self.assertEqual(snaps[-1]["counts"]["Painted"], c["Painted"][1])
+
+    def test_plan_page_countdown_pace_and_ticks(self):
+        page = self.pages["plan-magmic-fyrd.html"]
+        data = json_block(page, "plan-data")
+        _, armies, problems = S.load()
+        fyrd = next(p for p in S.load_priorities(armies, problems) if p["plan_name"] == "magmic-fyrd")
+        fc = S.counts(fyrd["units"])
+        expected_left = sum(m for _, m in fc.values()) - fc["Painted"][1]
+        expected_mins = sum(S.minutes_left(u) for u in fyrd["units"])
+        self.assertEqual(data["target"], "2027-03-28")
+        self.assertEqual(data["event"], "2027-04-07")
+        self.assertEqual(data["eventName"], "AdeptiCon 2027")
+        self.assertEqual(data["modelsLeft"], expected_left)
+        self.assertEqual(data["minutesLeft"], expected_mins)
+        self.assertEqual(data["capacityHours"], 3.0)
+        self.assertEqual(data["storageKey"], "pop-plan:magmic-fyrd")
+        self.assertIn("AdeptiCon 2027 opens", page)
+        self.assertIn('data-cd-days="target"', page)
+        self.assertIn('data-cd-days="event"', page)
+        self.assertIn('data-pace="models"', page)
+        self.assertIn('data-pace="hours"', page)
+        keys = re.findall(r'data-plan-tick="([^"]+)"', page)
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual(sum(k.startswith("w:") for k in keys), len(data["weeks"]))
+        self.assertEqual(sum(k.startswith("c:") for k in keys), 3)
+        self.assertIn("w:2026-12-21", keys)
+        self.assertIn("c:2027-03-28", keys)
+
+    def test_priority_cards_have_countdown(self):
+        for name in ("index.html", "aos.html"):
+            with self.subTest(page=name):
+                page = self.pages[name]
+                self.assertIn('data-event-date="2027-04-07"', page)
+                self.assertIn('data-target-date="2027-03-28"', page)
+                self.assertIn('data-plan-key="pop-plan:magmic-fyrd"', page)
+
+    def test_no_generation_date_in_pages(self):
+        # Pages only change when the CSVs do; the browser works out today's countdown.
+        today = datetime.date.today().isoformat()
+        csv_text = (HERE / "priorities.csv").read_text(encoding="utf-8") + "".join(
+            p.read_text(encoding="utf-8") for p in (HERE / "plans").glob("*.csv")
+        )
+        if today not in csv_text:
+            for text in self.pages.values():
+                self.assertNotIn(today, text)
+
+
+# ---------------------------------------------------------------- git history
+
+class HistoryTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_snapshots_oldest_first_and_deduped(self):
+        repo = make_repo(self.tmp / "r", [("one", V1), ("notes", V1.replace("Built,", "Built,hmm")), ("two", V2)])
+        snaps = S.read_history(repo)
+        self.assertEqual([s["subject"] for s in snaps], ["one", "two"])
+        self.assertEqual(snaps[0]["counts"]["Unbuilt"], 10)
+        self.assertEqual(snaps[1]["counts"]["Painted"], 10)
+        self.assertTrue(snaps[0]["date"].startswith("2026-12-10"))
+
+    def test_owner_armies_skipped_and_working_copy_added(self):
+        repo = make_repo(self.tmp / "r", [("one", V1), ("two", V3)])
+        skip = {("aos", "daughters of khaine")}
+        current = S.count_states(V3 + "40k,Dark Angels,Box,,Azrael,1,Painted,\n", skip)
+        snaps = S.read_history(repo, skip, current)
+        self.assertEqual(len(snaps), 3)
+        self.assertEqual(snaps[1]["counts"]["Primed"], 10)
+        self.assertEqual(snaps[-1]["subject"], "Working copy, not committed yet")
+        self.assertEqual(snaps[-1]["counts"]["Painted"], 11)
+        self.assertEqual(S.snapshot_when(snaps[-1]), ("Now", ""))
+        self.assertEqual(len(S.read_history(repo, skip, S.count_states(V3, skip))), 2)
+
+    def test_not_a_repo_or_too_little_history(self):
+        plain = self.tmp / "plain"
+        plain.mkdir()
+        self.assertFalse(S.is_git_repo(plain))
+        self.assertEqual(S.read_history(plain), [])
+        self.assertFalse(S.is_git_repo(self.tmp / "missing"))
+        one = make_repo(self.tmp / "one", [("only", V1)])
+        snaps = S.read_history(one)
+        self.assertEqual(len(snaps), 1)
+        self.assertEqual(S.render_timeline(snaps), "")
+
+    def test_cli_skips_timeline_gracefully(self):
+        proj = self.tmp / "p"
+        proj.mkdir()
+        copy_project(proj)
+        r = run([sys.executable, "summarize.py", "--history-repo", str(self.tmp / "nope")], proj)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("not a git repository", r.stderr)
+        self.assertIn("Timeline: skipped", r.stdout)
+        index = (proj / "docs" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="collection-timeline"', index)
+        self.assertIn('id="hobby-picker"', index)
+        self.assertEqual(tag_problems(index), [])
+
+    def test_count_states_copes_with_old_layouts(self):
+        old = "game_system,faction,unit_name,model_count,state,notes\n" \
+              "40k,Orks,Boyz,20,,\n40k,Orks,Nobz,x,Built,\n40k,Orks,Trukk,1,Wrecked,\n40k,Orks,Meks,3,primed,\n"
+        c = S.count_states(old, {("40k", "grey knights")})
+        self.assertEqual(c[S.NOT_SET], 20)
+        self.assertEqual(c["Primed"], 3)
+        self.assertEqual(sum(c.values()), 23)
+        self.assertEqual(sum(S.count_states(old, {("40k", "orks")}).values()), 0)
+
+    def test_render_timeline_svg(self):
+        snaps = [{"rev": "abc1234", "date": f"2026-12-{d}T10:00:00+00:00", "subject": f"s{d}",
+                  "counts": {"Unbuilt": 10 - i, "Built": 0, "Primed": i, "Painted": i * 2, S.NOT_SET: 0}}
+                 for i, d in enumerate((11, 11, 12, 19))]
+        out = S.render_timeline(snaps)
+        self.assertEqual(tag_problems(out), [])
+        self.assertEqual(out.count('class="tl-col"'), 4)
+        self.assertIn("<svg", out)
+        self.assertIn("Dec 11", out)
+        self.assertIn("Dec 19", out)
+        self.assertIn("+6 since Dec 11", out)  # painted went from 0 to 6
+        self.assertEqual(S.nice_ceiling(312), 400)
+        self.assertEqual(S.nice_ceiling(7), 8)
+
+    @unittest.skipUnless(S.is_git_repo(REPO), "not inside a git repository")
+    def test_real_history(self):
+        _, armies, _ = S.load()
+        skip = {(a["system"].lower(), a["army"].lower()) for a in armies if a["owner"]}
+        snaps = S.read_history(REPO, skip)
+        self.assertGreaterEqual(len(snaps), 2)
+        head = S.count_states(S.git(REPO, "show", "HEAD:inventory.csv"), skip)
+        self.assertEqual(snaps[-1]["counts"], head)
+        self.assertTrue(all(sum(s["counts"].values()) for s in snaps))
+
+
+# ---------------------------------------------------------------- countdown and pace
+
+class PaceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        units, armies, problems = S.load()
+        cls.prios = S.load_priorities(armies, problems)
+        cls.fyrd = cls.prios[0]
+
+    def test_days_until(self):
+        self.assertEqual(S.days_until(datetime.date(2027, 3, 28), TONIGHT), 94)
+        self.assertEqual(S.days_until(datetime.date(2027, 4, 7), TONIGHT), 104)
+        self.assertEqual(S.days_until(TONIGHT, TONIGHT), 0)
+
+    def test_estimates(self):
+        self.assertEqual(S.model_scale("Auric Runefather on Magmadroth"), 4)
+        self.assertEqual(S.model_scale("Redemptor Dreadnought"), 4)
+        self.assertEqual(S.model_scale("Outriders"), 2)
+        self.assertEqual(S.model_scale("Vulkyn Flameseekers"), 1)
+        self.assertEqual(S.step_minutes("Prime", 5), 45)
+        self.assertEqual(S.step_minutes("Paint", 0), 0)
+        unbuilt_fyrd = [dict(u, state="Unbuilt") for u in self.fyrd["units"]]
+        self.assertEqual(sum(S.minutes_left(u) for u in unbuilt_fyrd), 2454)  # ~41 h, the plan says ~40
+
+    def test_magmic_fyrd_pace_tonight(self):
+        target, event, name = S.prio_targets(self.fyrd)
+        self.assertEqual((target, event, name), (datetime.date(2027, 3, 28), datetime.date(2027, 4, 7), "AdeptiCon 2027"))
+        p = S.pace(16, 2454, target, TONIGHT)
+        self.assertEqual(p, {"days": 94, "weeks": 13.4, "models_per_week": 1.2, "hours_per_week": 3.0, "hours_left": 40.9})
+        self.assertEqual(S.plan_capacity_hours(self.fyrd["plan"]), 3.0)
+
+    def test_pace_on_and_after_deadline(self):
+        d = datetime.date(2027, 3, 28)
+        for today in (d, d + datetime.timedelta(days=3)):
+            p = S.pace(4, 600, d, today)
+            self.assertIsNone(p["models_per_week"])
+            self.assertIsNone(p["hours_per_week"])
+            self.assertEqual(p["weeks"], 0)
+        self.assertEqual(S.pace(7, 420, d, d - datetime.timedelta(days=7))["models_per_week"], 7.0)
+
+    def test_round_half_up(self):
+        self.assertEqual(S.round1(0.25), 0.3)
+        self.assertEqual(S.round1(1.149), 1.1)
+        self.assertEqual(S.round1(2.05), 2.1)
+
+    def test_prio_targets_without_plan(self):
+        p = {"due_date": datetime.date(2027, 6, 1), "notes": "", "plan": None}
+        self.assertEqual(S.prio_targets(p), (datetime.date(2027, 6, 1), datetime.date(2027, 6, 1), ""))
+        self.assertEqual(S.prio_targets({"due_date": None, "notes": "", "plan": None}), (None, None, ""))
+
+    def test_plan_focus(self):
+        focus = {f["start"].isoformat(): f for f in S.plan_focus(self.fyrd["plan"], self.fyrd["units"])}
+        names = lambda key: sorted(u["unit"] for u in focus[key]["units"])  # noqa: E731
+        self.assertEqual(names("2026-12-14"), ["Auric Runefather on Magmadroth"])
+        self.assertEqual(names("2026-12-21"), ["Vulkyn Flameseekers"])
+        self.assertEqual(focus["2026-12-21"]["steps"], ["Build"])
+        self.assertTrue(focus["2026-12-28"]["all"])
+        self.assertEqual(focus["2027-01-04"]["steps"], ["Prime", "Paint"])
+        self.assertEqual(names("2027-02-15"), ["Vulkyn Flameseekers"])  # "Flameseekers 1 to 3."
+        self.assertEqual(focus["2027-02-15"]["steps"], ["Paint"])      # carried on from the week before
+        self.assertEqual(focus["2027-03-29"]["units"], [])
+        self.assertEqual(focus["2027-03-29"]["end"], datetime.date(2027, 4, 4))
+
+
+# ---------------------------------------------------------------- hobby.js under node
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class HobbyJsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        tmp = Path(cls._tmp.name)
+        (tmp / "hobby.js").write_text(S.HOBBY_JS, encoding="utf-8")
+        units, armies, problems = S.load()
+        prios = S.load_priorities(armies, problems)
+        # Keep Magmic Fyrd unbuilt in this fixture so the Dec 24 / Jan 20 plan scenarios stay deterministic
+        # even after Kevin begins building and painting the Spearhead.
+        for u in units:
+            if u["spearhead"] == "Magmic Fyrd":
+                u["state"] = "Unbuilt"
+        (tmp / "data.json").write_text(json.dumps(S.hobby_picker_data(units, armies, prios)), encoding="utf-8")
+        cls.dir = tmp
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def node(self, script):
+        r = subprocess.run(["node", "-e", script], cwd=self.dir, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_syntax(self):
+        r = subprocess.run(["node", "--check", "hobby.js"], cwd=self.dir, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_tonights_smart_pick_follows_the_plan(self):
+        out = self.node(
+            'const a=require("./hobby.js"),d=require("./data.json"),now=new Date(2026,11,24,20);'
+            'const r=a.rank(d,"smart",60,now),top=r.picks[0];'
+            'console.log(JSON.stringify({unit:top.unit.unit,tags:top.tags.map(t=>t[0]),'
+            'text:a.sessionPlan(top.unit,60,d.minutes).text,n:r.picks.length,'
+            'paint:a.rank(d,"paint",60,now).picks.every(p=>p.unit.step==="Paint"),'
+            'quick:a.rank(d,"quick",30,now).picks.every(p=>p.unit.stepMin<=30),'
+            'again:a.rank(d,"smart",60,now).picks.map(p=>p.unit.id).join()===r.picks.map(p=>p.unit.id).join()}))')
+        self.assertEqual(out["unit"], "Vulkyn Flameseekers")
+        self.assertIn("prio", out["tags"])
+        self.assertIn("plan", out["tags"])
+        self.assertEqual(out["text"], "Clip, clean and build 3 of the 9 Vulkyn Flameseekers.")
+        self.assertGreater(out["n"], 50)
+        self.assertTrue(out["paint"])
+        self.assertTrue(out["quick"])
+        self.assertTrue(out["again"])  # deterministic
+
+    def test_catch_up_after_a_missed_week(self):
+        out = self.node(
+            'const a=require("./hobby.js"),d=require("./data.json");'
+            'const r=a.rank(d,"priority",60,new Date(2027,0,20,20));'
+            'console.log(JSON.stringify(r.picks.map(p=>[p.unit.unit,p.tags.map(t=>t[0])])))')
+        self.assertTrue(all("late" in tags for _, tags in out))  # nothing built yet by Jan 20
+
+    def test_pace_matches_python(self):
+        out = self.node(
+            'const a=require("./hobby.js");'
+            'console.log(JSON.stringify([a.pace(16,2454,"2027-03-28",new Date(2026,11,24,23,59)),'
+            'a.pace(5,600,"2027-03-28",new Date(2027,2,28,9)),a.daysUntil("2027-04-07",new Date(2026,11,24,6))]))')
+        self.assertEqual(out[0], {"days": 94, "weeks": 13.4, "modelsPerWeek": 1.2, "hoursPerWeek": 3, "hoursLeft": 40.9})
+        self.assertIsNone(out[1]["modelsPerWeek"])
+        self.assertEqual(out[2], 104)
+        py = S.pace(16, 2454, datetime.date(2027, 3, 28), TONIGHT)
+        self.assertEqual((py["models_per_week"], py["hours_per_week"]), (out[0]["modelsPerWeek"], out[0]["hoursPerWeek"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

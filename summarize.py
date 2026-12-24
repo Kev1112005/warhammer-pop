@@ -9,15 +9,27 @@ the totals.
 A priority can have a build plan: name a file in plans/ (without .csv) in the
 plan column of priorities.csv, and the site gets a plan-<name>.html page.
 
-Usage: python3 summarize.py [--check]
-  --check  only report problems in the CSV files; write nothing
+The home page also gets Tonight's Hobby Picker and, when inventory.csv has git
+history, a Collection Timeline. Plan pages get a countdown, a weekly pace
+readout and tick boxes that remember finished weeks in the browser.
+
+Usage: python3 summarize.py [--check] [--history-repo PATH]
+  --check              only report problems in the CSV files; write nothing
+  --history-repo PATH  git repository whose inventory.csv history feeds the
+                       Collection Timeline (default: this script's folder,
+                       if it is a git repository)
 """
+import argparse
 import csv
 import datetime
 import html
+import io
+import json
+import math
 import re
+import subprocess
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -70,6 +82,10 @@ def read_armies(problems):
     return armies
 
 
+def parse_state(raw: str) -> str:
+    return NOT_SET if raw.lower() in ("", "not set", "unknown", "?") else raw.capitalize()
+
+
 def read_inventory(problems):
     units = []
     with INVENTORY.open(newline="", encoding="utf-8") as f:
@@ -77,7 +93,7 @@ def read_inventory(problems):
             if not any((v or "").strip() for v in row.values() if isinstance(v, str)):
                 continue  # blank line
             raw = clean(row, "state")
-            state = NOT_SET if raw.lower() in ("", "not set", "unknown", "?") else raw.capitalize()
+            state = parse_state(raw)
             if state not in ALL_STATES:
                 problems.append(f"inventory.csv line {line}: state {raw!r} is not one of "
                                 f"{', '.join(STATES)} (or blank for not set)")
@@ -184,16 +200,16 @@ def load_priorities(armies, problems):
             for u in matched:
                 u["prio"] = min(rank, u.get("prio", rank))
             what = army["army"] + (f": {spear} Spearhead" if spear else "") + (f": {unit}" if unit else "")
-            due = clean(row, "due")
+            due, due_date = clean(row, "due"), None
             try:
-                d = datetime.date.fromisoformat(due)
-                due = f"{d:%b} {d.day}, {d.year}"
+                due_date = datetime.date.fromisoformat(due)
+                due = f"{due_date:%b} {due_date.day}, {due_date.year}"
             except ValueError:
                 pass
             plan_name = slug(clean(row, "plan")) if clean(row, "plan") else ""
             plan = load_plan(plan_name, problems) if plan_name else None
             prios.append({"rank": rank, "army": army, "what": what, "goal": clean(row, "goal"),
-                          "due": due, "notes": clean(row, "notes"), "units": matched,
+                          "due": due, "due_date": due_date, "notes": clean(row, "notes"), "units": matched,
                           "plan_name": plan_name if plan else "", "plan": plan})
     prios.sort(key=lambda p: p["rank"])
     return prios
@@ -597,6 +613,7 @@ def render_priorities(prios, current_system: str | None = None) -> str:
             '</div>'
             f'<div class="priority-meta">{esc(bits)}</div>'
             f'{bar_html(p["units"], "bar-sm")}'
+            f'{render_prio_countdown(p)}'
             '<div class="priority-foot">'
             f'<span>{esc(progress(p["units"]))}</span>'
             '<span class="priority-links">'
@@ -976,7 +993,7 @@ def render_army_section(army, show_sys_badge: bool) -> str:
 
 
 def render_html_doc(page_kind: str, meta: dict, page_title: str, description: str, nav_html: str, hero_html: str, main_html: str,
-                    script_html: str = '<script src="assets/app.js"></script>\n') -> str:
+                    script_html: str = '<script src="assets/app.js"></script>\n<script src="assets/hobby.js"></script>\n') -> str:
     return (
         '<!doctype html>\n'
         '<html lang="en">\n'
@@ -990,6 +1007,7 @@ def render_html_doc(page_kind: str, meta: dict, page_title: str, description: st
         '  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
         '  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">\n'
         '  <link rel="stylesheet" href="assets/style.css">\n'
+        '  <link rel="stylesheet" href="assets/hobby.css">\n'
         '</head>\n'
         f'<body class="{meta["theme"]}" data-page="{esc(page_kind)}">\n'
         f'{nav_html}\n'
@@ -1005,7 +1023,7 @@ def render_html_doc(page_kind: str, meta: dict, page_title: str, description: st
     )
 
 
-def build_home_page(all_units, armies, prios, systems) -> str:
+def build_home_page(all_units, armies, prios, systems, snapshots=()) -> str:
     nav_html = render_nav("home", all_units, armies, systems)
     hero_html = render_hero(HOME_META, all_units, len(armies))
 
@@ -1014,7 +1032,9 @@ def build_home_page(all_units, armies, prios, systems) -> str:
 
     parts = [
         render_priorities(prios),
+        render_hobby_picker(hobby_picker_data(all_units, armies, prios)),
         render_realm_portals(armies, systems),
+        render_timeline(snapshots),
         '<div class="section-heading">'
         '<h2>Complete Collection</h2>'
         '<span class="section-meta">Filter across every system, army, paint state, or Spearhead force</span>'
@@ -1153,6 +1173,7 @@ def build_plan_page(prio, all_units, armies, systems) -> str:
     parts = []
     if plan["intro"]:
         parts.append('<section class="plan-intro">' + "".join(f"<p>{esc(r['text'])}</p>" for r in plan["intro"]) + "</section>")
+    parts.append(render_countdown_panel(prio))
 
     parts.append('<div class="section-heading"><h2>The units</h2>'
                  '<span class="section-meta">Live from inventory.csv</span></div>')
@@ -1167,23 +1188,25 @@ def build_plan_page(prio, all_units, armies, systems) -> str:
 
     if plan["week"]:
         parts.append('<div class="section-heading"><h2>Week by week</h2>'
-                     '<span class="section-meta">Weeks start on Monday</span></div>')
-        weeks = plan["week"]
+                     '<span class="section-meta">Weeks start on Monday · tick a week off when it\'s done (saved on this device)</span></div>')
         rows = []
-        for i, w in enumerate(weeks):
-            end = (weeks[i + 1]["date"] - datetime.timedelta(days=1)) if i + 1 < len(weeks) else w["date"] + datetime.timedelta(days=6)
+        for w, end in plan_week_rows(plan):
             rows.append(
                 f'<tr data-week-start="{w["date"].isoformat()}" data-week-end="{end.isoformat()}">'
+                f'<td class="tick-cell">{tick_box("w:" + w["date"].isoformat(), "Week of " + nice_date(w["date"]) + " done")}</td>'
                 f'<td class="week-cell">{nice_date(w["date"])}<span class="week-now" hidden>This week</span></td>'
                 f'<td>{esc(w["text"])}</td><td class="done-cell">{esc(w["done_by"])}</td></tr>'
             )
-        parts.append('<div class="table-scroll"><table class="plan-table"><thead><tr><th>Week of</th><th>Do this</th>'
+        parts.append('<div class="table-scroll"><table class="plan-table"><thead><tr>'
+                     '<th class="tick-col" title="Tick off finished weeks">✓</th><th>Week of</th><th>Do this</th>'
                      f'<th>Done by the end</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
 
     if plan["checkpoint"]:
         parts.append('<div class="section-heading"><h2>Checkpoints</h2></div>')
-        parts.append('<ul class="plan-list">' + "".join(
-            f'<li><strong>{nice_date(r["date"])}:</strong> {esc(r["text"])}</li>' for r in plan["checkpoint"]) + "</ul>")
+        parts.append('<ul class="plan-list checkpoint-list">' + "".join(
+            f'<li>{tick_box("c:" + r["date"].isoformat(), "Checkpoint " + nice_date(r["date"]) + " reached")}'
+            f'<span class="cp-text"><strong>{nice_date(r["date"])}:</strong> {esc(r["text"])}</span></li>'
+            for r in plan["checkpoint"]) + "</ul>")
 
     if plan["tip"]:
         parts.append('<div class="section-heading"><h2>Tips that keep it moving</h2></div>')
@@ -1196,8 +1219,8 @@ def build_plan_page(prio, all_units, armies, systems) -> str:
         description=f"Week-by-week build and paint plan for {prio['what']}.",
         nav_html=nav_html,
         hero_html=hero_html,
-        main_html="\n".join(parts),
-        script_html=PLAN_SCRIPT,
+        main_html="\n".join(p for p in parts if p),
+        script_html=PLAN_SCRIPT + '<script src="assets/hobby.js"></script>\n',
     )
 
 
@@ -1205,6 +1228,1827 @@ def next_steps(state: str) -> str:
     order = ["Build", "Prime", "Paint"]
     left = {"Unbuilt": order, "Built": order[1:], "Primed": order[2:], "Painted": []}.get(state, order)
     return ", ".join(left) if left else "Done"
+
+
+# ---------------------------------------------------------------- hobby time and pace
+
+# Rough tabletop-standard minutes per model for each step. They only steer the
+# Hobby Picker and the pace readouts, so round numbers are fine: they put the
+# 16-model Magmic Fyrd at about 40 hours, the same as its build plan says.
+STEP_MINUTES = {"Build": 20, "Prime": 6, "Paint": 100}
+PRIME_SETUP_MINUTES = 15
+CHECK_MINUTES = 10
+NEXT_STEP = {"Unbuilt": "Build", "Built": "Prime", "Primed": "Paint", "Painted": "", NOT_SET: "Check"}
+STEPS_LEFT = {"Unbuilt": ["Build", "Prime", "Paint"], "Built": ["Prime", "Paint"], "Primed": ["Paint"],
+              "Painted": [], NOT_SET: ["Build", "Prime", "Paint"]}
+# Monsters, vehicles and anything ridden are about four foot models of work; cavalry about two.
+BIG_MODEL = re.compile(r"\bon\b|dreadnought|land raider|land speeder|repulsor|gladiator|defiler|venomcrawler|"
+                       r"daemon prince|helbrute|yndrasta|el'jonson|warpblaster", re.I)
+MID_MODEL = re.compile(r"cavalry|skullcrushers|troggoths|rat ogors|blightlords|outriders|black knights|fiends", re.I)
+STARTED = re.compile(r"partially painted|started|in progress", re.I)
+
+
+def model_scale(unit_name: str) -> int:
+    return 4 if BIG_MODEL.search(unit_name) else 2 if MID_MODEL.search(unit_name) else 1
+
+
+def step_minutes(step: str, models: int, scale: int = 1) -> int:
+    if step == "Check":
+        return CHECK_MINUTES
+    if not models or step not in STEP_MINUTES:
+        return 0
+    return STEP_MINUTES[step] * models * scale + (PRIME_SETUP_MINUTES if step == "Prime" else 0)
+
+
+def minutes_left(u) -> int:
+    scale = model_scale(u["unit"])
+    return sum(step_minutes(s, u["models"], scale) for s in STEPS_LEFT[u["state"]])
+
+
+def round1(x: float) -> float:
+    """Round half up to one decimal place, the same way hobby.js does with Math.round."""
+    return math.floor(x * 10 + 0.5) / 10
+
+
+def days_until(target: datetime.date, today: datetime.date) -> int:
+    return (target - today).days
+
+
+def pace(models_left: int, mins_left: int, target: datetime.date, today: datetime.date) -> dict:
+    """What it takes each week to finish by target. hobby.js repeats this live in the browser."""
+    days = days_until(target, today)
+    out = {"days": days, "weeks": round1(max(days, 0) / 7), "models_per_week": None,
+           "hours_per_week": None, "hours_left": round1(mins_left / 60)}
+    if days > 0:
+        weeks = days / 7
+        out["models_per_week"] = round1(models_left / weeks)
+        out["hours_per_week"] = round1(mins_left / 60 / weeks)
+    return out
+
+
+def long_date(d: datetime.date) -> str:
+    return f"{d:%a}, {d:%b} {d.day}, {d.year}"
+
+
+def prio_targets(prio):
+    """(finish-by date, event date, event name) for a priority's countdown.
+
+    The event is the priority's due date, named from notes like "For AdeptiCon 2027 (Apr 7-11)".
+    The finish-by date is the plan's last checkpoint when that comes first: the Magmic Fyrd plan
+    wants everything painted by Mar 28 and keeps a buffer week before Apr 7."""
+    event = prio.get("due_date")
+    m = re.search(r"\bfor\s+([^()]+?)\s*(?:\(|$)", prio.get("notes", ""), re.I)
+    name = m.group(1).strip() if m else ""
+    target = event
+    plan = prio.get("plan")
+    if plan and plan["checkpoint"]:
+        last = plan["checkpoint"][-1]["date"]
+        if not event or last <= event:
+            target = last
+    return target, event, name
+
+
+def plan_capacity_hours(plan):
+    """Weekly hobby hours a plan's intro assumes ("about 3 hobby hours a week"), or None."""
+    for r in plan["intro"] if plan else []:
+        m = re.search(r"(\d+(?:\.\d+)?)\s*(?:hobby\s+)?hours?\s+(?:a|per)\s+week", r["text"], re.I)
+        if m:
+            return float(m.group(1))
+    return None
+
+
+def plan_week_rows(plan):
+    """Each plan week with its last day: the day before the next week starts, or six days on."""
+    weeks = plan["week"]
+    out = []
+    for i, w in enumerate(weeks):
+        end = (weeks[i + 1]["date"] - datetime.timedelta(days=1)) if i + 1 < len(weeks) else w["date"] + datetime.timedelta(days=6)
+        out.append((w, end))
+    return out
+
+
+STEP_WORDS = {
+    "Build": re.compile(r"\b(build|built|clip|assembl\w*)\b", re.I),
+    "Prime": re.compile(r"\b(prime[ds]?|priming|primer|undercoat)\b", re.I),
+    "Paint": re.compile(r"\b(paint\w*|colou?rs?|shade|highlights?|bases?|layers?|touch-ups?)\b", re.I),
+}
+ALL_UNITS_WORDS = re.compile(r"\b(everything|all)\b", re.I)
+
+
+def unit_keywords(units):
+    """Words that name one unit and no other in the list ("Flameseeker", not "Auric")."""
+    names = {u["unit"].lower() for u in units}
+    words = {n: {w for w in re.findall(r"[a-z][a-z'-]{3,}", n)} - {"with", "the", "and"} for n in names}
+    seen = Counter(w for ws in words.values() for w in ws)
+    return {n: sorted(w[:-1] if w.endswith("s") and len(w) > 4 else w for w in ws if seen[w] == 1)
+            for n, ws in words.items()}
+
+
+def plan_focus(plan, units):
+    """Which units and steps each plan week talks about, for the Hobby Picker.
+
+    A week that names units but no step ("Flameseekers 1 to 3.") carries on with the
+    steps of the week before; "all" or "everything" covers every unit in the plan."""
+    keys = unit_keywords(units)
+    out, prev = [], []
+    for w, end in plan_week_rows(plan):
+        text = f"{w['text']} {w['done_by']}"
+        named = [u for u in units if any(re.search(r"\b" + re.escape(k), text, re.I) for k in keys[u["unit"].lower()])]
+        steps = [s for s, rx in STEP_WORDS.items() if rx.search(text)]
+        if named and not steps:
+            steps = list(prev)
+        if steps:
+            prev = steps
+        out.append({"start": w["date"], "end": end, "text": w["text"], "done_by": w["done_by"],
+                    "units": named, "all": bool(ALL_UNITS_WORDS.search(text)), "steps": steps})
+    return out
+
+
+# ---------------------------------------------------------------- Tonight's Hobby Picker
+
+PICK_TIMES = [(30, "30 min"), (60, "60 min"), (120, "90+ min")]
+PICK_FOCUS = [("smart", "Smart Pick"), ("priority", "Priority First"), ("build", "Build / Clip"),
+              ("prime", "Prime"), ("paint", "Paint Batch"), ("quick", "Quick Win")]
+
+
+def json_script(element_id: str, data) -> str:
+    """Data for hobby.js, safe to drop inside a <script> element."""
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    text = text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    return f'<script type="application/json" id="{element_id}">{text}</script>'
+
+
+def hobby_picker_data(units, armies, prios) -> dict:
+    """Kevin's unfinished units plus the active plans, as the Hobby Picker reads them."""
+    by_key = {(a["system"], a["army"]): a for a in armies}
+    ids, seen = {}, set()
+    for u in units:  # every unit gets an id, so plan weeks can name finished ones too
+        army = by_key[(u["system"], u["army"])]
+        base = "--".join(x for x in (anchor(army), slug(u["spearhead"]) if u["spearhead"] else "",
+                                     slug(u["unit"]), slug(u["state"])) if x)
+        pid, n = base, 2
+        while pid in seen:
+            pid, n = f"{base}-{n}", n + 1
+        seen.add(pid)
+        ids[id(u)] = pid
+    plan_of = {}
+    for p in prios:
+        if p["plan"]:
+            for u in p["units"]:
+                plan_of.setdefault(id(u), p["plan_name"])
+    picks = []
+    for u in units:
+        if u["state"] == "Painted" or not u["models"]:
+            continue
+        army = by_key[(u["system"], u["army"])]
+        scale = model_scale(u["unit"])
+        step = NEXT_STEP[u["state"]]
+        picks.append({
+            "id": ids[id(u)], "unit": u["unit"], "army": u["army"], "system": u["system"],
+            "armyId": anchor(army), "sysHref": f"{sys_page_filename(u['system'])}#{anchor(army)}",
+            "models": u["models"], "state": u["state"], "step": step, "stepsLeft": STEPS_LEFT[u["state"]],
+            "scale": scale, "stepMin": step_minutes(step, u["models"], scale), "leftMin": minutes_left(u),
+            "prio": u.get("prio") or 0, "main": army["main"], "started": bool(STARTED.search(u["notes"])),
+            "spearhead": u["spearhead"], "box": u["box"], "plan": plan_of.get(id(u), ""),
+        })
+    plans = []
+    for p in prios:
+        if not p["plan"] or not p["plan"]["week"]:
+            continue
+        weeks = [{"start": f["start"].isoformat(), "end": f["end"].isoformat(), "text": f["text"],
+                  "doneBy": f["done_by"], "all": f["all"], "steps": f["steps"],
+                  "units": [ids[id(u)] for u in f["units"] if id(u) in ids]}
+                 for f in plan_focus(p["plan"], p["units"])]
+        plans.append({"name": p["plan_name"], "title": p["what"], "href": plan_page_filename(p["plan_name"]),
+                      "units": [ids[id(u)] for u in p["units"] if id(u) in ids], "weeks": weeks})
+    minutes = dict(STEP_MINUTES, primeSetup=PRIME_SETUP_MINUTES, check=CHECK_MINUTES)
+    return {"minutes": minutes, "states": {s: STATE_CSS_VAR[s] for s in ALL_STATES}, "units": picks, "plans": plans}
+
+
+def render_hobby_picker(data) -> str:
+    if not data["units"]:
+        return ""
+    n_models = sum(u["models"] for u in data["units"])
+    times = "".join(
+        f'<button type="button" data-pick-time="{v}" aria-pressed="{"true" if v == 60 else "false"}">{label}</button>'
+        for v, label in PICK_TIMES
+    )
+    focus = "".join(
+        f'<button type="button" class="chip" data-pick-focus="{v}" aria-pressed="{"true" if v == "smart" else "false"}">{label}</button>'
+        for v, label in PICK_FOCUS
+    )
+    return (
+        '<section class="picker-panel" id="hobby-picker" aria-label="Tonight\'s hobby picker">'
+        '<div class="picker-head"><div>'
+        '<div class="picker-kicker">Tonight\'s Hobby Picker</div>'
+        '<h2 class="picker-title">What should I work on tonight?</h2>'
+        '</div>'
+        f'<span class="picker-sub">{len(data["units"])} unfinished units \u00b7 {n_models} models still on the pile</span>'
+        '</div>'
+        '<div class="picker-controls">'
+        '<div class="picker-control"><span class="filter-label">Time tonight</span>'
+        f'<div class="segmented" role="group" aria-label="Time available">{times}</div></div>'
+        '<div class="picker-control"><span class="filter-label">Focus</span>'
+        f'<div class="chip-row" role="group" aria-label="What kind of hobby">{focus}</div></div>'
+        '</div>'
+        '<div class="picker-result" id="picker-result" aria-live="polite">'
+        '<p class="picker-empty">Turn on JavaScript to get tonight\'s pick.</p>'
+        '</div>'
+        f'{json_script("hobby-data", data)}'
+        '</section>'
+    )
+
+
+# ---------------------------------------------------------------- countdowns and plan ticks
+
+def render_prio_countdown(prio) -> str:
+    """A live countdown line for a priority card; hobby.js fills in the days and pace."""
+    target, event, name = prio_targets(prio)
+    if not target:
+        return ""
+    c = counts(prio["units"])
+    left = sum(m for _, m in c.values()) - c["Painted"][1]
+    event = event or target
+    label = name or "the due date"
+    plan_attrs = (f' data-plan-key="pop-plan:{prio["plan_name"]}" data-plan-weeks="{len(prio["plan"]["week"])}"'
+                  if prio.get("plan_name") else "")
+    return (
+        f'<div class="prio-countdown" data-event-date="{event.isoformat()}" data-event-label="{esc(label)}" '
+        f'data-target-date="{target.isoformat()}" data-models-left="{left}" '
+        f'data-minutes-left="{sum(minutes_left(u) for u in prio["units"])}"{plan_attrs}>'
+        '<span class="pc-icon" aria-hidden="true">\u29d7</span>'
+        f'<span class="pc-text">{esc(label[0].upper() + label[1:])}: {esc(long_date(event))} \u00b7 {left} models to paint</span>'
+        '</div>'
+    )
+
+
+def tick_box(key: str, label: str) -> str:
+    return (f'<label class="tick"><input type="checkbox" data-plan-tick="{esc(key)}" aria-label="{esc(label)}">'
+            '<span class="tick-box" aria-hidden="true"></span></label>')
+
+
+def render_countdown_panel(prio) -> str:
+    """Countdown to the finish-by date and the event, plus the weekly pace it takes."""
+    target, event, name = prio_targets(prio)
+    if not target:
+        return ""
+    units = prio["units"]
+    c = counts(units)
+    total = sum(m for _, m in c.values())
+    left = total - c["Painted"][1]
+    by_step = {s: 0 for s in STEP_MINUTES}
+    for u in units:
+        scale = model_scale(u["unit"])
+        for s in STEPS_LEFT[u["state"]]:
+            by_step[s] += step_minutes(s, u["models"], scale)
+    mins = sum(by_step.values())
+    split = " \u00b7 ".join(f"{max(1, round(m / 60))} h {s.lower()}" for s, m in by_step.items() if m)
+    plan = prio["plan"]
+    data = {
+        "name": prio["plan_name"], "storageKey": f"pop-plan:{prio['plan_name']}",
+        "target": target.isoformat(), "event": event.isoformat() if event and event != target else "",
+        "eventName": name, "modelsLeft": left, "minutesLeft": mins, "capacityHours": plan_capacity_hours(plan),
+        "weeks": [{"start": w["date"].isoformat(), "end": end.isoformat(), "text": w["text"], "doneBy": w["done_by"]}
+                  for w, end in plan_week_rows(plan)] if plan else [],
+    }
+
+    def tile(key, label, when, extra_cls=""):
+        return (
+            f'<div class="cd-tile{extra_cls}"><span class="cd-label">{esc(label)}</span>'
+            f'<span class="cd-date">{esc(long_date(when))}</span>'
+            f'<span class="cd-num" data-cd-days="{key}">\u2014</span><span class="cd-unit">days to go</span>'
+            f'<span class="cd-clock" data-cd-clock="{key}"></span></div>'
+        )
+
+    tiles = [tile("target", "All painted by" if event and event != target else "Due", target)]
+    if event and event != target:
+        tiles.append(tile("event", f"{name} opens" if name else "Event day", event, " cd-event"))
+    tiles.append(
+        '<div class="cd-tile"><span class="cd-label">Needed pace</span>'
+        f'<span class="cd-date">{left} of {total} models still to paint</span>'
+        '<span class="cd-num" data-pace="models">\u2014</span><span class="cd-unit">models a week</span>'
+        '<span class="cd-sub">Counted from inventory.csv</span></div>'
+    )
+    tiles.append(
+        '<div class="cd-tile"><span class="cd-label">Hobby time</span>'
+        f'<span class="cd-date">About {round(mins / 60)} h left</span>'
+        '<span class="cd-num" data-pace="hours">\u2014</span><span class="cd-unit">hours a week</span>'
+        f'<span class="cd-sub">{esc(split) if split else "Nothing left to do"}</span></div>'
+    )
+    return (
+        '<section class="countdown-panel" aria-label="Countdown and weekly pace">'
+        '<div class="picker-head"><div>'
+        f'<div class="picker-kicker">Countdown{(" to " + esc(name)) if name else ""}</div>'
+        '<h2 class="picker-title">Time left and the pace it takes</h2>'
+        '</div>'
+        '<span class="picker-sub" data-tick-summary></span>'
+        '</div>'
+        f'<div class="countdown-grid">{"".join(tiles)}</div>'
+        '<div class="cd-foot">'
+        '<span class="cd-verdict" data-pace-verdict hidden></span>'
+        '<span class="cd-week" data-this-week hidden></span>'
+        '</div>'
+        f'{json_script("plan-data", data)}'
+        '</section>'
+    )
+
+
+# ---------------------------------------------------------------- collection timeline (git history)
+
+TIMELINE_STACK = ["Painted", "Primed", "Built", "Unbuilt", NOT_SET]  # drawn bottom to top
+
+
+def git(repo, *args):
+    """stdout of a read-only git command, or None if git or the repository isn't there."""
+    try:
+        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return done.stdout.decode("utf-8", errors="replace")
+
+
+def is_git_repo(path) -> bool:
+    return Path(path).is_dir() and (git(path, "rev-parse", "--is-inside-work-tree") or "").strip() == "true"
+
+
+def count_states(text: str, skip_armies=frozenset()) -> dict:
+    """Models per state in one version of inventory.csv, leaving out armies in skip_armies.
+
+    Copes with older layouts of the file (the very first one called the army column faction)."""
+    c = {s: 0 for s in ALL_STATES}
+    for row in csv.DictReader(io.StringIO(text)):
+        state = parse_state(clean(row, "state"))
+        if state not in c:
+            continue
+        try:
+            models = int(clean(row, "model_count") or 0)
+        except ValueError:
+            continue
+        army = clean(row, "army") or clean(row, "faction")
+        if (clean(row, "game_system").lower(), army.lower()) in skip_armies:
+            continue
+        c[state] += models
+    return c
+
+
+def read_history(repo, skip_armies=frozenset(), current=None):
+    """One snapshot per commit that changed inventory.csv, oldest first.
+
+    Empty versions and versions whose totals match the one before (a notes-only edit) are
+    dropped. If current (counts from the working copy) differs from the newest commit, it's
+    added at the end as "Now". Returns [] when repo isn't a git repository."""
+    log = git(repo, "log", "--format=%H%x1f%cI%x1f%s", "--", "inventory.csv")
+    snaps = []
+    for line in reversed((log or "").splitlines()):
+        rev, date, subject = (line.split("\x1f") + ["", ""])[:3]
+        text = git(repo, "show", f"{rev}:./inventory.csv")
+        if text is None:
+            continue
+        c = count_states(text, skip_armies)
+        if not sum(c.values()) or (snaps and snaps[-1]["counts"] == c):
+            continue
+        snaps.append({"rev": rev[:7], "date": date, "subject": subject, "counts": c})
+    if snaps and current and sum(current.values()) and snaps[-1]["counts"] != current:
+        snaps.append({"rev": "", "date": "", "subject": "Working copy, not committed yet", "counts": dict(current)})
+    return snaps
+
+
+def load_history(repo_arg, armies):
+    """(snapshots, repo) for the timeline. Kevin's own armies only, as in the overall totals."""
+    repo = Path(repo_arg).expanduser().resolve() if repo_arg else ROOT
+    if not is_git_repo(repo):
+        if repo_arg:
+            print(f"warning: --history-repo {repo_arg} is not a git repository; skipping the timeline", file=sys.stderr)
+        return [], repo
+    skip = {(a["system"].lower(), a["army"].lower()) for a in armies if a["owner"]}
+    current = count_states(INVENTORY.read_text(encoding="utf-8"), skip) if INVENTORY.exists() else None
+    return read_history(repo, skip, current), repo
+
+
+def nice_ceiling(n: float) -> float:
+    if n <= 0:
+        return 1
+    mag = 10 ** math.floor(math.log10(n))
+    for m in (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10):
+        if n <= m * mag:
+            return m * mag
+    return 10 * mag
+
+
+def snapshot_when(s):
+    """("Dec 11", "18:27") for a snapshot, or ("Now", "") for the working copy."""
+    if not s["date"]:
+        return "Now", ""
+    try:
+        dt = datetime.datetime.fromisoformat(s["date"])
+    except ValueError:
+        return s["date"][:10], ""
+    return nice_date(dt.date()), f"{dt:%H:%M}"
+
+
+def render_timeline(snaps) -> str:
+    """Stacked bars of models per state, one bar per version of inventory.csv."""
+    if len(snaps) < 2:
+        return ""
+    W, H, L, R, T, B = 960, 300, 46, 14, 14, 40
+    pw, ph = W - L - R, H - T - B
+    n = len(snaps)
+    slot = pw / n
+    bw = max(3.0, min(30.0, slot * 0.68))
+    totals = [sum(s["counts"].values()) for s in snaps]
+    top = nice_ceiling(max(totals))
+
+    grid = []
+    for i in range(5):
+        f = i / 4
+        y = T + ph - ph * f
+        grid.append(f'<line class="tl-grid" x1="{L}" y1="{y:.1f}" x2="{W - R}" y2="{y:.1f}"/>'
+                    f'<text class="tl-y tl-m" x="{L - 8}" y="{y + 4:.1f}">{top * f:g}</text>'
+                    f'<text class="tl-y tl-s" x="{L - 8}" y="{y + 4:.1f}">{round(f * 100)}%</text>')
+
+    cols, marks, readout = [], [], []
+    last_day = None
+    for i, (s, total) in enumerate(zip(snaps, totals)):
+        x0 = L + slot * i
+        x = x0 + (slot - bw) / 2
+        stacks = []
+        for cls, scale in (("tl-m", top), ("tl-s", total)):
+            y, rects = T + ph, []
+            for st in TIMELINE_STACK:
+                v = s["counts"].get(st, 0)
+                if not v:
+                    continue
+                h = ph * v / scale
+                y -= h
+                rects.append(f'<rect x="{x:.2f}" y="{y:.2f}" width="{bw:.2f}" height="{h:.2f}" style="fill:{STATE_CSS_VAR[st]}"/>')
+            stacks.append(f'<g class="{cls}">{"".join(rects)}</g>')
+        day, time = snapshot_when(s)
+        when = f"{day} {time}".strip()
+        breakdown = ", ".join(f"{s['counts'][st]} {st.lower()}" for st in ALL_STATES if s["counts"].get(st))
+        cols.append(
+            f'<g class="tl-col" data-i="{i}" tabindex="0"><title>{esc(when)} \u00b7 {esc(s["subject"])} \u00b7 {total} models: {esc(breakdown)}</title>'
+            f'<rect class="tl-hit" x="{x0:.2f}" y="{T}" width="{slot:.2f}" height="{ph}"/>{"".join(stacks)}</g>'
+        )
+        cx = x0 + slot / 2
+        if day != last_day:
+            marks.append((cx, day))
+        last_day = day
+        readout.append({"when": when, "rev": s["rev"], "subject": s["subject"], "counts": s["counts"], "total": total})
+
+    # A date under the first bar of each day, skipping any that would crowd the newest one.
+    kept = []
+    for cx, day in reversed(marks):
+        if not kept or kept[-1][0] - cx >= 56:
+            kept.append((cx, day))
+    labels = [f'<line class="tl-tick" x1="{cx:.1f}" y1="{T + ph}" x2="{cx:.1f}" y2="{T + ph + 5}"/>'
+              f'<text class="tl-x" x="{cx:.1f}" y="{T + ph + 20}">{esc(day)}</text>' for cx, day in reversed(kept)]
+
+    first, last = snaps[0]["counts"], snaps[-1]["counts"]
+    first_day, last_day = snapshot_when(snaps[0])[0], snapshot_when(snaps[-1])[0]
+    share0, share1 = 100 * first["Painted"] / totals[0], 100 * last["Painted"] / totals[-1]
+    stats = [
+        ("Painted now", f"{last['Painted']}", last["Painted"] - first["Painted"], f"{last['Painted'] - first['Painted']:+d} since {first_day}"),
+        ("Models logged", f"{totals[-1]}", 0, f"{totals[-1] - totals[0]:+d} since {first_day}"),
+        ("Painted share", f"{share1:.0f}%", round(share1 - share0), f"{share1 - share0:+.0f} pts since {first_day}"),
+        ("Snapshots", f"{n}", 0, f"{first_day} \u2192 {last_day}"),
+    ]
+    stats_html = "".join(
+        f'<div class="tl-stat"><span class="tl-stat-label">{label}</span><span class="tl-stat-num">{num}</span>'
+        f'<span class="tl-stat-delta{" up" if up > 0 else ""}">{esc(delta)}</span></div>'
+        for label, num, up, delta in stats
+    )
+    shown = [st for st in ALL_STATES if any(s["counts"].get(st) for s in snaps)]
+    legend = "".join(f'<span class="tl-key"><i style="--c:{STATE_CSS_VAR[st]}"></i>{esc(st)}</span>' for st in shown)
+    summary = f"{n} versions of inventory.csv from {first_day} to {last_day}; {last['Painted']} of {totals[-1]} models painted now"
+    return (
+        '<section class="timeline-panel" id="collection-timeline" aria-label="Collection progress timeline">'
+        '<div class="timeline-head"><div>'
+        '<div class="picker-kicker">From the git history of inventory.csv</div>'
+        '<h2 class="timeline-title">Collection Timeline</h2>'
+        '</div>'
+        '<div class="segmented" role="group" aria-label="Chart scale">'
+        '<button type="button" data-tl-mode="models" aria-pressed="true">Models</button>'
+        '<button type="button" data-tl-mode="share" aria-pressed="false">Share</button>'
+        '</div></div>'
+        f'<div class="timeline-stats">{stats_html}</div>'
+        f'<div class="timeline-scroll"><svg class="timeline-svg" data-mode="models" viewBox="0 0 {W} {H}" '
+        f'aria-label="{esc(summary)}">{"".join(grid)}{"".join(cols)}{"".join(labels)}</svg></div>'
+        '<div class="timeline-foot">'
+        f'<div class="timeline-legend">{legend}</div>'
+        '<div class="timeline-readout" id="timeline-readout">Hover or tap a bar to see that commit.</div>'
+        '</div>'
+        f'{json_script("timeline-data", readout)}'
+        '</section>'
+    )
+
+
+# ---------------------------------------------------------------- hobby assets
+
+# Written to docs/assets/hobby.css and hobby.js on every run, so this script stays
+# the only thing to change. They build on the variables in docs/assets/style.css.
+
+HOBBY_CSS = """\
+/* Pile of Potential: Tonight's Hobby Picker, plan countdowns and the Collection Timeline.
+   Generated by summarize.py (HOBBY_CSS); edit it there. Builds on style.css. */
+
+/* ---------- Shared panel shell (dark parchment) ---------- */
+
+.picker-panel,
+.timeline-panel,
+.countdown-panel {
+  position: relative;
+  margin: 0 0 28px;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--accent-mid);
+  background:
+    radial-gradient(ellipse 70% 120% at 0% 0%, var(--accent-soft), transparent 62%),
+    linear-gradient(160deg, rgba(36, 30, 21, 0.94), rgba(16, 18, 22, 0.96) 58%);
+  box-shadow: var(--shadow-soft);
+}
+
+.timeline-panel {
+  margin-top: 30px;
+  border-color: var(--border-strong);
+}
+
+.countdown-panel {
+  margin-top: 26px;
+}
+
+.picker-head,
+.timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: 16px;
+}
+
+.picker-kicker {
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.picker-title,
+.timeline-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.picker-sub {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+/* ---------- Tonight's Hobby Picker ---------- */
+
+.picker-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 28px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.picker-control .chip-row {
+  gap: 6px;
+}
+
+.picker-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.picker-empty,
+.picker-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.88rem;
+}
+
+.picker-note {
+  grid-column: 1 / -1;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.pick-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: rgba(12, 14, 17, 0.8);
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 3px 0 0 var(--accent);
+  animation: pick-in 280ms var(--ease);
+}
+
+@keyframes pick-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+
+.pick-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pick-army {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.pick-unit {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+
+.pick-step {
+  flex-shrink: 0;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--c);
+  color: #0d0f12;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pick-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pick-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.pick-tag.tag-prio {
+  background: rgba(62, 165, 109, 0.16);
+  border-color: rgba(62, 165, 109, 0.42);
+  color: #8ee0b0;
+}
+
+.pick-tag.tag-plan {
+  background: var(--accent-soft);
+  border-color: var(--accent-mid);
+  color: var(--accent);
+}
+
+.pick-tag.tag-late {
+  background: rgba(182, 61, 57, 0.16);
+  border-color: rgba(182, 61, 57, 0.46);
+  color: #f0a29e;
+}
+
+.pick-tag.tag-main {
+  color: var(--accent);
+}
+
+.pick-plan {
+  margin: 0;
+  font-size: 1.02rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.pick-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.pick-facts b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pick-week {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  border-left: 2px solid var(--accent-mid);
+  background: rgba(255, 255, 255, 0.035);
+  font-size: 0.83rem;
+  color: var(--ink-secondary);
+}
+
+.pick-week strong {
+  color: var(--ink);
+}
+
+.pick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 2px;
+}
+
+.pick-jump,
+.pick-link {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.pick-next {
+  margin-left: auto;
+}
+
+.pick-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pick-side .filter-label {
+  margin-bottom: 0;
+}
+
+.pick-alt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+}
+
+.pick-alt:hover {
+  border-color: var(--accent-mid);
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.pick-alt strong {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pick-counter {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+tr.row-flash td {
+  animation: row-flash 2.4s var(--ease);
+}
+
+@keyframes row-flash {
+  0%, 45% { background: var(--accent-soft); }
+  100% { background: transparent; }
+}
+
+section.army-section.section-flash {
+  box-shadow: 0 0 0 2px var(--accent-mid), var(--shadow-card);
+  transition: box-shadow 600ms var(--ease);
+}
+
+/* ---------- Countdown and pace (plan pages, priority cards) ---------- */
+
+.countdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.cd-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: rgba(12, 14, 17, 0.74);
+}
+
+.cd-tile.cd-event {
+  border-color: var(--accent-mid);
+}
+
+.cd-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.cd-date {
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+.cd-num {
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: 2.3rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.cd-unit {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.cd-clock,
+.cd-sub {
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.cd-clock {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.cd-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+}
+
+.cd-verdict {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  font-weight: 600;
+}
+
+.cd-verdict.good {
+  background: rgba(62, 165, 109, 0.16);
+  border-color: rgba(62, 165, 109, 0.45);
+  color: #8ee0b0;
+}
+
+.cd-verdict.warn {
+  background: rgba(214, 154, 54, 0.15);
+  border-color: rgba(214, 154, 54, 0.45);
+  color: #f0c27a;
+}
+
+.cd-verdict.bad {
+  background: rgba(182, 61, 57, 0.16);
+  border-color: rgba(182, 61, 57, 0.46);
+  color: #f0a29e;
+}
+
+.cd-week strong {
+  color: var(--ink);
+}
+
+.prio-countdown {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-mid);
+  background: var(--accent-soft);
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.prio-countdown b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.pc-icon {
+  color: var(--accent);
+}
+
+/* ---------- Plan tick boxes ---------- */
+
+.plan-table .tick-col,
+.plan-table .tick-cell {
+  width: 48px;
+  text-align: center;
+}
+
+.tick {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
+.tick input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tick-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-elevated);
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+}
+
+.tick-box::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  border: solid #08180f;
+  border-width: 0 2.5px 2.5px 0;
+  transform: translate(0, -1px) rotate(45deg);
+  opacity: 0;
+  transition: opacity 140ms var(--ease);
+}
+
+.tick:hover .tick-box {
+  border-color: var(--accent);
+}
+
+.tick input:checked + .tick-box {
+  background: var(--state-painted);
+  border-color: var(--state-painted);
+}
+
+.tick input:checked + .tick-box::after {
+  opacity: 1;
+}
+
+.tick input:focus-visible + .tick-box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.plan-table tr.is-ticked td:not(.tick-cell) {
+  opacity: 0.55;
+}
+
+.plan-table tr.is-ticked td:nth-child(3) {
+  text-decoration: line-through;
+  text-decoration-color: rgba(241, 236, 227, 0.4);
+}
+
+.checkpoint-list {
+  padding-left: 0;
+  list-style: none;
+}
+
+.checkpoint-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.checkpoint-list .cp-text {
+  padding-top: 5px;
+}
+
+.checkpoint-list li.is-ticked .cp-text {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+/* ---------- Collection Timeline ---------- */
+
+.timeline-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.tl-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(12, 14, 17, 0.62);
+}
+
+.tl-stat-label {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.tl-stat-num {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.tl-stat-delta {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.tl-stat-delta.up {
+  color: #8ee0b0;
+}
+
+.timeline-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px 6px 2px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: rgba(10, 12, 15, 0.55);
+}
+
+.timeline-svg {
+  display: block;
+  width: 100%;
+  min-width: 620px;
+  height: auto;
+}
+
+.tl-grid {
+  stroke: rgba(235, 224, 200, 0.08);
+  stroke-width: 1;
+}
+
+.tl-tick {
+  stroke: rgba(235, 224, 200, 0.25);
+  stroke-width: 1;
+}
+
+.tl-y,
+.tl-x {
+  fill: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.tl-y {
+  text-anchor: end;
+}
+
+.tl-x {
+  text-anchor: middle;
+}
+
+.tl-hit {
+  fill: transparent;
+}
+
+.tl-col {
+  cursor: pointer;
+  outline: none;
+}
+
+.tl-col rect:not(.tl-hit) {
+  transition: opacity 160ms var(--ease);
+}
+
+.timeline-svg:hover .tl-col rect:not(.tl-hit) {
+  opacity: 0.55;
+}
+
+.timeline-svg .tl-col:hover rect:not(.tl-hit),
+.timeline-svg .tl-col:focus rect:not(.tl-hit),
+.timeline-svg .tl-col.is-active rect:not(.tl-hit) {
+  opacity: 1;
+}
+
+.tl-col:hover .tl-hit,
+.tl-col:focus .tl-hit,
+.tl-col.is-active .tl-hit {
+  fill: rgba(235, 224, 200, 0.06);
+}
+
+.timeline-svg[data-mode="models"] .tl-s,
+.timeline-svg[data-mode="share"] .tl-m {
+  display: none;
+}
+
+.timeline-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.timeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.tl-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tl-key i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c);
+}
+
+.timeline-readout {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 780px) {
+  .picker-panel,
+  .timeline-panel,
+  .countdown-panel {
+    padding: 16px 14px;
+  }
+
+  .picker-result {
+    grid-template-columns: 1fr;
+  }
+
+  .pick-next {
+    margin-left: 0;
+  }
+
+  .countdown-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .cd-tile {
+    padding: 12px;
+  }
+
+  .cd-num {
+    font-size: 1.9rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pick-card,
+  tr.row-flash td {
+    animation: none;
+  }
+}
+"""
+
+HOBBY_JS = r"""/* Pile of Potential: Tonight's Hobby Picker, build plan countdown and tick boxes,
+   priority card countdowns and the Collection Timeline.
+   Generated by summarize.py (HOBBY_JS); edit it there. */
+(function (root) {
+  "use strict";
+
+  var DAY_MS = 86400000;
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var STAGE = { "Unbuilt": 0, "Not set": 0, "Built": 1, "Primed": 2, "Painted": 3 };
+  var STEP_TARGET = { Build: 1, Prime: 2, Paint: 3 };
+  var STEP_BONUS = { Check: 20, Paint: 18, Prime: 12, Build: 6 };
+  var STEP_COLOR = {
+    Build: "var(--state-built)",
+    Prime: "var(--state-primed)",
+    Paint: "var(--state-painted)",
+    Check: "var(--state-not-set)"
+  };
+
+  // ------------------------------------------------------------ dates and pace
+
+  function parseDate(iso) {
+    var p = String(iso).split("-");
+    return new Date(+p[0], +p[1] - 1, +p[2]);
+  }
+
+  function startOfDay(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
+  function isoDate(d) {
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+  }
+
+  function niceDate(iso) {
+    var d = parseDate(iso);
+    return MONTHS[d.getMonth()] + " " + d.getDate();
+  }
+
+  function round1(x) {
+    return Math.floor(x * 10 + 0.5) / 10;
+  }
+
+  function daysUntil(iso, now) {
+    return Math.round((parseDate(iso) - startOfDay(now || new Date())) / DAY_MS);
+  }
+
+  // Same sums as pace() in summarize.py.
+  function pace(modelsLeft, minutesLeft, targetIso, now) {
+    var days = daysUntil(targetIso, now);
+    var out = {
+      days: days,
+      weeks: round1(Math.max(days, 0) / 7),
+      modelsPerWeek: null,
+      hoursPerWeek: null,
+      hoursLeft: round1(minutesLeft / 60)
+    };
+    if (days > 0) {
+      var weeks = days / 7;
+      out.modelsPerWeek = round1(modelsLeft / weeks);
+      out.hoursPerWeek = round1(minutesLeft / 60 / weeks);
+    }
+    return out;
+  }
+
+  function countdownParts(deadline, now) {
+    var ms = Math.max(0, deadline - now);
+    var s = Math.floor(ms / 1000);
+    return {
+      done: ms <= 0,
+      days: Math.floor(s / 86400),
+      hours: Math.floor((s % 86400) / 3600),
+      minutes: Math.floor((s % 3600) / 60),
+      seconds: s % 60
+    };
+  }
+
+  function pad(n) {
+    return (n < 10 ? "0" : "") + n;
+  }
+
+  function plural(n, one, many) {
+    return n === 1 ? one : many || one + "s";
+  }
+
+  function duration(min) {
+    return min >= 90 ? round1(min / 60) + " h" : Math.round(min) + " min";
+  }
+
+  // ------------------------------------------------------------ hobby picker logic
+
+  function coversUnit(week, id) {
+    if (week.all) return true;
+    if (week.units.length) return week.units.indexOf(id) !== -1;
+    return week.steps.length > 0;
+  }
+
+  // Which units are on this week's plan, and which are behind a week that's over.
+  function planContext(data, now) {
+    var today = isoDate(startOfDay(now || new Date()));
+    var ctx = { thisWeek: {}, overdue: {} };
+    (data.plans || []).forEach(function (plan) {
+      var last = {};
+      plan.weeks.forEach(function (w) {
+        var current = w.start <= today && today <= w.end;
+        plan.units.forEach(function (id) {
+          if (!coversUnit(w, id)) return;
+          if (current) ctx.thisWeek[id] = { plan: plan, week: w };
+          w.steps.forEach(function (s) {
+            (last[id] = last[id] || {})[s] = w;
+          });
+        });
+      });
+      Object.keys(last).forEach(function (id) {
+        ["Build", "Prime", "Paint"].forEach(function (s) {
+          var w = last[id][s];
+          if (w && w.end < today) (ctx.overdue[id] = ctx.overdue[id] || []).push({ plan: plan, week: w, step: s });
+        });
+      });
+    });
+    return ctx;
+  }
+
+  function scoreUnit(u, focus, cap, ctx) {
+    var s = STEP_BONUS[u.step] || 0;
+    var tags = [];
+    if (u.prio) {
+      s += Math.max(10, 45 - 5 * (u.prio - 1));
+      tags.push(["prio", "\u2605 Priority #" + u.prio]);
+    }
+    var tw = ctx.thisWeek[u.id] || null;
+    if (tw && (!tw.week.steps.length || tw.week.steps.indexOf(u.step) !== -1)) {
+      s += 45;
+      tags.push(["plan", "On this week's plan"]);
+    } else {
+      tw = null;
+    }
+    var late = (ctx.overdue[u.id] || []).filter(function (o) {
+      return STAGE[u.state] < STEP_TARGET[o.step];
+    })[0] || null;
+    if (late) {
+      s += 35;
+      tags.push(["late", "Catch-up \u00b7 planned " + late.step.toLowerCase() + " by " + niceDate(late.week.end)]);
+    }
+    if (u.main) {
+      s += 12;
+      tags.push(["main", "Main army"]);
+    }
+    if (u.started) {
+      s += 8;
+      tags.push(["started", "Already started"]);
+    }
+    var fits = u.stepMin <= cap;
+    if (fits) {
+      s += 10;
+      tags.push(["fit", u.step === "Check" ? "Ten-minute job" : "Whole step fits tonight"]);
+    }
+    if (focus === "build" && u.models <= 10) s += 4;
+    if (focus === "prime") s += Math.min(u.models * u.scale, 10);
+    if (focus === "paint") {
+      if (u.models >= 3 && u.models <= 10) {
+        s += 10;
+        tags.push(["batch", "Good batch size"]);
+      }
+      if (u.scale >= 4 && cap <= 30) s -= 10;
+    }
+    if (focus === "quick") s += Math.min(u.models * u.scale, 12) + 10;
+    return { score: s, tags: tags, thisWeek: tw, late: late, fits: fits };
+  }
+
+  var FOCUS = {
+    smart: function () { return true; },
+    priority: function (u) { return !!u.prio; },
+    build: function (u) { return u.step === "Build"; },
+    prime: function (u) { return u.step === "Prime"; },
+    paint: function (u) { return u.step === "Paint"; },
+    quick: function (u, cap) { return u.stepMin <= cap; }
+  };
+
+  // Deterministic: the same inventory, focus, time and day always give the same order.
+  function rank(data, focus, cap, now) {
+    var ctx = planContext(data, now);
+    var test = FOCUS[focus] || FOCUS.smart;
+    var pool = data.units.filter(function (u) { return test(u, cap); });
+    var fallback = false;
+    if (!pool.length) {
+      pool = data.units.slice();
+      fallback = true;
+      focus = "smart";
+    }
+    var picks = pool.map(function (u) {
+      var r = scoreUnit(u, focus, cap, ctx);
+      r.unit = u;
+      return r;
+    });
+    picks.sort(function (a, b) {
+      return b.score - a.score ||
+        a.unit.stepMin - b.unit.stepMin ||
+        (a.unit.unit < b.unit.unit ? -1 : a.unit.unit > b.unit.unit ? 1 : 0) ||
+        (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0);
+    });
+    return { picks: picks, fallback: fallback, ctx: ctx };
+  }
+
+  // A concrete job that fits the session.
+  function sessionPlan(u, cap, minutes) {
+    var name = u.unit;
+    var one = u.models === 1;
+    if (u.step === "Check") {
+      return { text: "Find " + name + " on the shelf and set their state in inventory.csv.", minutes: minutes.check };
+    }
+    if (u.step === "Build") {
+      var per = minutes.Build * u.scale;
+      var n = Math.min(u.models, Math.floor(cap / per));
+      if (n < 1) {
+        return { text: "Get " + name + " started: clip and clean the parts, then dry-fit the main sub-assemblies.", minutes: cap };
+      }
+      if (n >= u.models) {
+        return { text: "Clip, clean and build " + (one ? name : "all " + u.models + " " + name) + ".", minutes: u.models * per };
+      }
+      return { text: "Clip, clean and build " + n + " of the " + u.models + " " + name + ".", minutes: n * per };
+    }
+    if (u.step === "Prime") {
+      var perP = minutes.Prime * u.scale;
+      var nP = Math.min(u.models, Math.floor((cap - minutes.primeSetup) / perP));
+      if (nP >= u.models) {
+        return {
+          text: "Prime " + (one ? name : "all " + u.models + " " + name) + ", then let the primer cure overnight.",
+          minutes: minutes.primeSetup + u.models * perP
+        };
+      }
+      nP = Math.max(nP, 1);
+      return {
+        text: "Prime " + nP + " of the " + u.models + " " + name + " and save the rest for another night.",
+        minutes: minutes.primeSetup + nP * perP
+      };
+    }
+    if (one || u.scale >= 4) {
+      var big = cap <= 30 ? "Block in one base colour on " : cap <= 60 ? "Base colours on one section of " : "Base colours across all of ";
+      return { text: big + name + ".", minutes: cap };
+    }
+    var batch = Math.min(u.models, cap <= 30 ? 5 : 3);
+    var verb = cap <= 30 ? "Block in one base colour across " : cap <= 60 ? "Base colours on a batch of " : "Take a batch of ";
+    return { text: verb + batch + " " + name + (cap > 60 ? " from base colours through shade" : "") + ".", minutes: cap };
+  }
+
+  // ------------------------------------------------------------ page helpers
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function load(key) {
+    try {
+      return JSON.parse(root.localStorage.getItem(key) || "null");
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function save(key, value) {
+    try {
+      root.localStorage.setItem(key, JSON.stringify(value));
+    } catch (e) {
+      /* private mode or file:// without storage */
+    }
+  }
+
+  function readJSON(id) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    try {
+      return JSON.parse(el.textContent);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setAll(selector, text, html) {
+    document.querySelectorAll(selector).forEach(function (el) {
+      if (html) el.innerHTML = text;
+      else el.textContent = text;
+    });
+  }
+
+  // Open an army on the home page with app.js's own controls, then light up the unit's rows.
+  function jumpToArmy(armyId, unitName) {
+    var sec = document.getElementById(armyId);
+    if (!sec) return false;
+    var reset = document.getElementById("reset-filters");
+    if (reset) reset.click();
+    var chip = document.querySelector('.army-group-chips button[data-v="' + armyId + '"]') ||
+      document.querySelector('[data-filter="army"] button[data-v="' + armyId + '"]');
+    if (chip && chip.getAttribute("aria-pressed") !== "true") chip.click();
+    sec.classList.remove("collapsed");
+    sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    sec.classList.add("section-flash");
+    setTimeout(function () { sec.classList.remove("section-flash"); }, 2400);
+    var want = String(unitName || "").trim().toLowerCase();
+    sec.querySelectorAll("tbody tr").forEach(function (tr) {
+      var cell = tr.querySelector(".unit-cell");
+      var text = cell && cell.firstChild ? String(cell.firstChild.textContent).trim().toLowerCase() : "";
+      if (text === want) {
+        tr.classList.remove("row-flash");
+        void tr.offsetWidth;
+        tr.classList.add("row-flash");
+      }
+    });
+    return true;
+  }
+
+  // ------------------------------------------------------------ Tonight's Hobby Picker
+
+  function initPicker() {
+    var data = readJSON("hobby-data");
+    var out = document.getElementById("picker-result");
+    if (!data || !out) return;
+    var saved = load("pop-picker") || {};
+    var st = {
+      cap: [30, 60, 120].indexOf(+saved.cap) !== -1 ? +saved.cap : 60,
+      focus: FOCUS[saved.focus] ? saved.focus : "smart",
+      index: 0
+    };
+    var timeBtns = [].slice.call(document.querySelectorAll("[data-pick-time]"));
+    var focusBtns = [].slice.call(document.querySelectorAll("[data-pick-focus]"));
+
+    function planHref(name) {
+      var p = (data.plans || []).filter(function (x) { return x.name === name; })[0];
+      return p ? p.href : "";
+    }
+
+    function sync() {
+      timeBtns.forEach(function (b) {
+        b.setAttribute("aria-pressed", +b.getAttribute("data-pick-time") === st.cap ? "true" : "false");
+      });
+      focusBtns.forEach(function (b) {
+        b.setAttribute("aria-pressed", b.getAttribute("data-pick-focus") === st.focus ? "true" : "false");
+      });
+    }
+
+    function render() {
+      var res = rank(data, st.focus, st.cap, new Date());
+      var picks = res.picks;
+      if (!picks.length) {
+        out.innerHTML = '<p class="picker-empty">Everything is painted. Time for a new box!</p>';
+        return;
+      }
+      st.index = ((st.index % picks.length) + picks.length) % picks.length;
+      var p = picks[st.index];
+      var u = p.unit;
+      var job = sessionPlan(u, st.cap, data.minutes);
+      var where = [u.army, u.system].concat(u.spearhead ? [u.spearhead + " Spearhead"] : []).join(" \u00b7 ");
+      var tags = p.tags.map(function (t) {
+        return '<span class="pick-tag tag-' + t[0] + '">' + esc(t[1]) + "</span>";
+      }).join("");
+      var week = "";
+      if (p.thisWeek) {
+        week = '<p class="pick-week"><strong>This week\'s plan:</strong> ' + esc(p.thisWeek.week.text) +
+          (p.thisWeek.week.doneBy ? " \u2192 " + esc(p.thisWeek.week.doneBy) : "") + "</p>";
+      } else if (p.late) {
+        week = '<p class="pick-week"><strong>Planned for the week of ' + niceDate(p.late.week.start) + ":</strong> " +
+          esc(p.late.week.text) + "</p>";
+      }
+      var jumpHref = document.getElementById(u.armyId) ? "#" + u.armyId : u.sysHref;
+      var plan = u.plan && planHref(u.plan)
+        ? '<a class="pick-link" href="' + esc(planHref(u.plan)) + '">Build plan \u2192</a>' : "";
+      var card =
+        (res.fallback ? '<p class="picker-note">Nothing left for that focus, so here are Smart Picks instead.</p>' : "") +
+        '<article class="pick-card">' +
+        '<div class="pick-top"><div><div class="pick-army">' + esc(where) + "</div>" +
+        '<h3 class="pick-unit">' + esc(u.unit) + "</h3></div>" +
+        '<span class="pick-step" style="--c:' + STEP_COLOR[u.step] + '">' + esc(u.step) + "</span></div>" +
+        (tags ? '<div class="pick-tags">' + tags + "</div>" : "") +
+        '<p class="pick-plan">' + esc(job.text) + "</p>" +
+        '<div class="pick-facts">' +
+        "<span><b>" + u.models + "</b> " + plural(u.models, "model") + "</span>" +
+        '<span class="state-pill" style="--c:' + data.states[u.state] + '">' + esc(u.state) + "</span>" +
+        "<span>Still to do: " + esc(u.stepsLeft.join(" \u2192 ") || "check state") + "</span>" +
+        "<span>\u2248 <b>" + duration(job.minutes) + "</b> tonight \u00b7 \u2248 " + duration(u.leftMin) + " to finish the unit</span>" +
+        "</div>" + week +
+        '<div class="pick-actions">' +
+        '<a class="pick-jump" href="' + esc(jumpHref) + '" data-pick-jump="' + esc(u.armyId) + '" data-pick-unit="' +
+        esc(u.unit) + '">Jump to ' + esc(u.army) + " \u2192</a>" + plan +
+        '<button type="button" class="toggle-btn pick-next" data-pick-next>\u21bb Shuffle \u00b7 next idea</button>' +
+        "</div></article>";
+      var alts = [];
+      for (var k = 1; k <= 3 && k < picks.length; k++) {
+        var j = (st.index + k) % picks.length;
+        var a = picks[j].unit;
+        alts.push(
+          '<button type="button" class="pick-alt" data-pick-alt="' + j + '"><strong>' + esc(a.unit) + "</strong>" +
+          "<span>" + esc(a.step + " \u00b7 " + a.models + " " + plural(a.models, "model") + " \u00b7 " + a.army) + "</span></button>"
+        );
+      }
+      var side = '<div class="pick-side">' +
+        (alts.length ? '<span class="filter-label">Also good tonight</span>' + alts.join("") : "") +
+        '<span class="pick-counter">Idea ' + (st.index + 1) + " of " + picks.length + "</span></div>";
+      out.innerHTML = card + side;
+    }
+
+    function choose(changes) {
+      Object.keys(changes).forEach(function (k) { st[k] = changes[k]; });
+      st.index = 0;
+      save("pop-picker", { cap: st.cap, focus: st.focus });
+      sync();
+      render();
+    }
+
+    timeBtns.forEach(function (b) {
+      b.addEventListener("click", function () { choose({ cap: +b.getAttribute("data-pick-time") }); });
+    });
+    focusBtns.forEach(function (b) {
+      b.addEventListener("click", function () { choose({ focus: b.getAttribute("data-pick-focus") }); });
+    });
+    out.addEventListener("click", function (e) {
+      var next = e.target.closest("[data-pick-next]");
+      var alt = e.target.closest("[data-pick-alt]");
+      var jump = e.target.closest("[data-pick-jump]");
+      if (next) {
+        st.index += 1;
+        render();
+      } else if (alt) {
+        st.index = +alt.getAttribute("data-pick-alt");
+        render();
+      } else if (jump && jumpToArmy(jump.getAttribute("data-pick-jump"), jump.getAttribute("data-pick-unit"))) {
+        e.preventDefault();
+      }
+    });
+    sync();
+    render();
+  }
+
+  // ------------------------------------------------------------ build plan page
+
+  function initPlan() {
+    var d = readJSON("plan-data");
+    if (!d) return;
+    var deadlines = { target: new Date(parseDate(d.target).getTime() + DAY_MS) };
+    if (d.event) deadlines.event = parseDate(d.event);
+
+    function tickClock() {
+      var now = new Date();
+      Object.keys(deadlines).forEach(function (k) {
+        var c = countdownParts(deadlines[k], now);
+        setAll('[data-cd-days="' + k + '"]', String(c.days));
+        setAll('[data-cd-clock="' + k + '"]', c.done
+          ? (k === "event" ? "It's here. Have a great event!" : "Finish line reached")
+          : round1(c.days / 7) + " weeks \u00b7 " + pad(c.hours) + "h " + pad(c.minutes) + "m " + pad(c.seconds) + "s");
+      });
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    var now = new Date();
+    var p = pace(d.modelsLeft, d.minutesLeft, d.target, now);
+    setAll('[data-pace="models"]', p.modelsPerWeek === null ? "\u2014" : p.modelsPerWeek.toFixed(1));
+    setAll('[data-pace="hours"]', p.hoursPerWeek === null ? "\u2014" : p.hoursPerWeek.toFixed(1));
+
+    var verdict = document.querySelector("[data-pace-verdict]");
+    if (verdict) {
+      var cap = d.capacityHours;
+      var cls = "good";
+      var text;
+      if (!d.modelsLeft) text = "Everything is painted. Enjoy the event!";
+      else if (p.days <= 0) { cls = "bad"; text = "Finish-by date has passed: use the buffer week"; }
+      else if (cap && p.hoursPerWeek <= cap) text = "On pace: the plan's " + cap + " h a week covers it";
+      else if (cap && p.hoursPerWeek <= cap * 1.5) { cls = "warn"; text = "A little above the plan's " + cap + " h a week: add a short session now and then"; }
+      else if (cap) { cls = "bad"; text = "Behind: about " + p.hoursPerWeek + " h a week needed against " + cap + " planned"; }
+      else { cls = p.hoursPerWeek <= 3 ? "good" : p.hoursPerWeek <= 6 ? "warn" : "bad"; text = "About " + p.hoursPerWeek + " h of hobby a week"; }
+      verdict.className = "cd-verdict " + cls;
+      verdict.textContent = text;
+      verdict.hidden = false;
+    }
+
+    var today = isoDate(startOfDay(now));
+    var current = (d.weeks || []).filter(function (w) { return w.start <= today && today <= w.end; })[0];
+    var weekEl = document.querySelector("[data-this-week]");
+    if (weekEl && current) {
+      weekEl.innerHTML = "<strong>This week (" + niceDate(current.start) + "):</strong> " + esc(current.text) +
+        (current.doneBy ? " \u2192 " + esc(current.doneBy) : "");
+      weekEl.hidden = false;
+    }
+
+    var ticks = load(d.storageKey) || {};
+    var boxes = [].slice.call(document.querySelectorAll("input[data-plan-tick]"));
+    function paintTicks() {
+      var w = 0, wt = 0, c = 0, ct = 0;
+      boxes.forEach(function (b) {
+        var key = b.getAttribute("data-plan-tick");
+        var on = !!ticks[key];
+        b.checked = on;
+        var row = b.closest("tr, li");
+        if (row) row.classList.toggle("is-ticked", on);
+        if (key.charAt(0) === "w") { wt++; if (on) w++; } else { ct++; if (on) c++; }
+      });
+      setAll("[data-tick-summary]", w + " of " + wt + " weeks ticked" + (ct ? " \u00b7 " + c + " of " + ct + " checkpoints" : ""));
+    }
+    boxes.forEach(function (b) {
+      b.addEventListener("change", function () {
+        var key = b.getAttribute("data-plan-tick");
+        if (b.checked) ticks[key] = isoDate(new Date());
+        else delete ticks[key];
+        save(d.storageKey, ticks);
+        paintTicks();
+      });
+    });
+    paintTicks();
+  }
+
+  // ------------------------------------------------------------ priority cards
+
+  function initPrioCountdowns() {
+    var now = new Date();
+    document.querySelectorAll(".prio-countdown[data-event-date]").forEach(function (el) {
+      var label = el.getAttribute("data-event-label");
+      var left = +el.getAttribute("data-models-left");
+      var target = el.getAttribute("data-target-date");
+      var ev = countdownParts(parseDate(el.getAttribute("data-event-date")), now);
+      var p = pace(left, +el.getAttribute("data-minutes-left"), target, now);
+      var bits = [ev.done ? esc(label) + " is here" : "<b>" + ev.days + "</b> " + plural(ev.days, "day") + " to " + esc(label)];
+      if (left && p.modelsPerWeek !== null) bits.push("<b>" + p.modelsPerWeek + "</b> models a week to finish by " + niceDate(target));
+      var key = el.getAttribute("data-plan-key");
+      if (key) {
+        var t = load(key) || {};
+        var n = Object.keys(t).filter(function (k) { return k.charAt(0) === "w"; }).length;
+        bits.push("<b>" + n + "/" + el.getAttribute("data-plan-weeks") + "</b> weeks ticked");
+      }
+      var txt = el.querySelector(".pc-text");
+      if (txt) txt.innerHTML = bits.join(" \u00b7 ");
+    });
+  }
+
+  // ------------------------------------------------------------ Collection Timeline
+
+  function initTimeline() {
+    var svg = document.querySelector(".timeline-svg");
+    if (!svg) return;
+    var snaps = readJSON("timeline-data") || [];
+    var readout = document.getElementById("timeline-readout");
+    var modeBtns = [].slice.call(document.querySelectorAll("[data-tl-mode]"));
+    modeBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        svg.setAttribute("data-mode", btn.getAttribute("data-tl-mode"));
+        modeBtns.forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      });
+    });
+    function show(col) {
+      var s = snaps[+col.getAttribute("data-i")];
+      if (!s || !readout) return;
+      svg.querySelectorAll(".tl-col.is-active").forEach(function (c) { c.classList.remove("is-active"); });
+      col.classList.add("is-active");
+      var parts = ["Painted", "Primed", "Built", "Unbuilt", "Not set"].filter(function (k) { return s.counts[k]; })
+        .map(function (k) { return s.counts[k] + " " + k.toLowerCase(); });
+      var pct = s.total ? Math.round((100 * (s.counts.Painted || 0)) / s.total) : 0;
+      readout.textContent = s.when + (s.rev ? " \u00b7 " + s.rev : "") + " \u00b7 " + s.subject + " \u2014 " +
+        s.total + " models (" + pct + "% painted): " + parts.join(", ");
+    }
+    svg.querySelectorAll(".tl-col").forEach(function (col) {
+      ["mouseenter", "focus", "click"].forEach(function (ev) {
+        col.addEventListener(ev, function () { show(col); });
+      });
+    });
+  }
+
+  var api = {
+    parseDate: parseDate,
+    daysUntil: daysUntil,
+    pace: pace,
+    countdownParts: countdownParts,
+    planContext: planContext,
+    scoreUnit: scoreUnit,
+    rank: rank,
+    sessionPlan: sessionPlan
+  };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.PileOfPotential = api;
+
+  if (typeof document !== "undefined") {
+    initPicker();
+    initPlan();
+    initPrioCountdowns();
+    initTimeline();
+  }
+})(typeof window !== "undefined" ? window : this);
+"""
 
 
 # ---------------------------------------------------------------- writing
@@ -1221,7 +3065,7 @@ def update_readme(prios):
     README.write_text(head + README_START + "\n" + block + "\n" + README_END + tail, encoding="utf-8")
 
 
-def write_all(units, armies, prios):
+def write_all(units, armies, prios, snapshots=()):
     wanted = {ROOT / army_path(a): army_page(a) for a in armies}
     if ARMIES_DIR.exists():
         for old in ARMIES_DIR.rglob("*.md"):
@@ -1235,10 +3079,14 @@ def write_all(units, armies, prios):
         path.write_text(text, encoding="utf-8")
     SUMMARY.write_text(summary_page(units, armies, prios), encoding="utf-8")
 
-    # Build multi-page site into docs/ (preserving docs/assets/)
+    # Build multi-page site into docs/ (preserving docs/assets/, apart from the two files written here)
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    assets = DOCS_DIR / "assets"
+    assets.mkdir(exist_ok=True)
+    (assets / "hobby.css").write_text(HOBBY_CSS, encoding="utf-8")
+    (assets / "hobby.js").write_text(HOBBY_JS, encoding="utf-8")
     systems = ordered_systems(armies)
-    wanted_html = {DOCS_DIR / "index.html": build_home_page(units, armies, prios, systems)}
+    wanted_html = {DOCS_DIR / "index.html": build_home_page(units, armies, prios, systems, snapshots)}
     for s in systems:
         wanted_html[DOCS_DIR / sys_page_filename(s)] = build_system_page(s, units, armies, prios, systems)
     for p in prios:
@@ -1253,18 +3101,44 @@ def write_all(units, armies, prios):
     update_readme(prios)
 
 
-def main() -> int:
+def parse_args(argv):
+    ap = argparse.ArgumentParser(description="Build SUMMARY.md, the army pages and the web pages from the CSV files.")
+    ap.add_argument("--check", action="store_true", help="only report problems in the CSV files; write nothing")
+    ap.add_argument("--history-repo", metavar="PATH",
+                    help="git repository whose inventory.csv history feeds the Collection Timeline "
+                         "(default: this script's folder, if it is a git repository)")
+    return ap.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
     units, armies, problems = load()
     prios = load_priorities(armies, problems)
     for p in problems:
         print(f"warning: {p}", file=sys.stderr)
-    if "--check" in sys.argv[1:]:
+    if args.check:
         return 1 if problems else 0
-    write_all(units, armies, prios)
+    snapshots, repo = load_history(args.history_repo, armies)
+    write_all(units, armies, prios, snapshots)
     c = counts(units)
     print(f"{len(units)} units, {sum(m for _, m in c.values())} models across {len(armies)} armies")
     for s in ALL_STATES:
         print(f"  {s:<8} {c[s][0]:>4} units  {c[s][1]:>5} models")
+    if len(snapshots) >= 2:
+        print(f"Timeline: {len(snapshots)} snapshots of inventory.csv from {repo}")
+    else:
+        print("Timeline: skipped (needs a git repository with at least 2 versions of inventory.csv)")
+    today = datetime.date.today()
+    for p in prios:
+        target, _, _ = prio_targets(p)
+        pc = counts(p["units"])
+        left = sum(m for _, m in pc.values()) - pc["Painted"][1]
+        if not target or not left:
+            continue
+        pp = pace(left, sum(minutes_left(u) for u in p["units"]), target, today)
+        if pp["models_per_week"] is not None:
+            print(f"Priority #{p['rank']} {p['what']}: {left} models to paint by {nice_date(target)} "
+                  f"({pp['days']} days): {pp['models_per_week']} models and about {pp['hours_per_week']} h a week")
     return 0
 
 
