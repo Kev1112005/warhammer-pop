@@ -12,6 +12,9 @@ on:
       - test_summarize.py
       - docs/assets/**
       - .github/workflows/build-summary.yml
+  workflow_run:
+    workflows: ["Test and auto-merge"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +28,9 @@ concurrency:
 
 jobs:
   rebuild:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest
     steps:
       # This repository uses SHA-256 object IDs, which actions/checkout can't

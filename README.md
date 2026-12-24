@@ -93,7 +93,7 @@ Edit the CSVs in GitHub's web editor, Excel, Numbers or any text editor, and com
 
 ## Rebuilding
 
-**Automatically:** every push to `main` that changes the CSVs, plans, or generator runs the *Rebuild army pages* GitHub Action with full git history. It regenerates `SUMMARY.md`, `armies/`, and `docs/` (including `docs/assets/hobby.css` and `docs/assets/hobby.js`), commits them back, checks the CSVs, runs the unit tests, and publishes the web page to GitHub Pages. If a row has a typo (an unknown state, or a model count that isn't a number), that row is skipped and the run is marked failed so you notice. You can also start it by hand from the Actions tab.
+**Automatically:** every push to `main` that changes the CSVs, plans, or generator runs the *Rebuild army pages* GitHub Action with full git history. It regenerates `SUMMARY.md`, `armies/`, and `docs/` (including `docs/assets/hobby.css` and `docs/assets/hobby.js`), commits them back, checks the CSVs, runs the unit tests, and publishes the web page to GitHub Pages. Pull requests from branches in this repository run the *Test and auto-merge* workflow and merge automatically into `main` (triggering a rebuild and GitHub Pages deploy) once checks pass, with no manual review required. If a row has a typo (an unknown state, or a model count that isn't a number), that row is skipped and the run is marked failed so you notice. You can also start it by hand from the Actions tab.
 
 **Locally:**
 

@@ -1,8 +1,9 @@
-name: Test and validate
+name: Test and auto-merge
 
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -28,3 +29,25 @@ jobs:
       - name: Run unit tests
         working-directory: repo
         run: python3 -m unittest test_summarize.py -v
+
+  auto-merge:
+    needs: test
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Auto-merge pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          state="$(gh pr view "$PR_URL" --json state -q .state)"
+          if [ "$state" != "OPEN" ]; then
+            echo "PR is already $state."
+            exit 0
+          fi
+          gh pr merge "$PR_URL" --merge --delete-branch
