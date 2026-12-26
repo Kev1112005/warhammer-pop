@@ -1,12 +1,13 @@
-# warhammer-pop
+# Warhammer PoP
 
-My pile of potential: an inventory of my Warhammer miniatures across **Warhammer 40,000** and **Age of Sigmar**, broken down per army, tracking where each unit is from still on the sprue to fully painted.
+Personal pile of potential across **Warhammer 40,000**, **Age of Sigmar**, **Kill Team**, and **Warcry**, published at [kev1112005.github.io/warhammer-pop](https://kev1112005.github.io/warhammer-pop/). Flat CSV files compiled by a stdlib-only Python generator into Markdown summaries and a static GitHub Pages site.
 
-- **Web page:** https://kev1112005.github.io/warhammer-pop/ with an overall summary and a section per army.
-- **[SUMMARY.md](SUMMARY.md):** the same totals as a table per army.
-- **[armies/](armies/):** one page per army, such as `armies/40k/dark-angels.md` or `armies/aos/skaven.md`.
-
-All of these are generated. The only files to edit by hand are `armies.csv`, `inventory.csv`, `priorities.csv` and the build plans in `plans/`.
+| Looking for | Go to |
+| --- | --- |
+| Live site (Hobby Picker, realm pages, build plans, Collection Timeline) | [kev1112005.github.io/warhammer-pop](https://kev1112005.github.io/warhammer-pop/) |
+| Overall totals in Markdown | [SUMMARY.md](SUMMARY.md) |
+| Per-army Markdown tables | [armies/](armies/) (e.g. `armies/40k/dark-angels.md`, `armies/aos/fyreslayers.md`) |
+| System map, interactive features, companions, and architectural decisions | [Warhammer PoP in Linear](https://linear.app/homebrain/project/warhammer-pop-256962f75c67): *Architecture & System Map* and *Decision Log (ADRs)* |
 
 ## Current priorities
 
@@ -18,98 +19,44 @@ All of these are generated. The only files to edit by hand are `armies.csv`, `in
 
 <!-- priorities:end -->
 
-To change this list, edit `priorities.csv`: one row per priority, with `rank` (1 is highest), `game_system` and `army`, and optionally a `spearhead` or `unit_name` to narrow it down, plus `goal`, `due` (YYYY-MM-DD) and `notes`. Matching units get a priority badge on the web page, and the **Priorities only** button shows just those.
+## Rules
 
-A priority can also have a week-by-week build plan. Put it in `plans/<name>.csv` and write `<name>` in that priority's `plan` column; the site then gets a `plan-<name>.html` page, linked from the priority card. Each plan row has a `kind`:
+- **Only hand-edit the source CSVs** (`armies.csv`, `inventory.csv`, `priorities.csv`, `plans/*.csv`) — or `summarize.py`, `test_summarize.py`, `docs/assets/style.css`, `docs/assets/app.js`, and `docs/assets/hero_*.jpg` when changing the site itself.
+- **Never hand-edit generated files:** `SUMMARY.md`, `armies/`, `docs/*.html`, `docs/assets/hobby.css`, `docs/assets/hobby.js`, and the `Current priorities` block above are overwritten on every rebuild. Keep the `<!-- priorities:start ... -->` / `<!-- priorities:end -->` markers intact.
+- Keep `summarize.py` Python 3 standard-library only (no third-party packages).
+- This repository uses **SHA-256 Git object IDs** (`extensions.objectformat=sha256`). Workflows clone directly instead of using `actions/checkout`, and `build-summary.yml` clones with full history (no `--depth 1`) so the Collection Timeline builds on GitHub Pages.
+- Track work in the Linear project (`HOM-…`). Record schema, generator, workflow, or companion-tool decisions in its Decision Log.
 
-- `intro`: a paragraph at the top (`text` only).
-- `week`: one week of the plan. `date` is that week's Monday (YYYY-MM-DD), `text` says what to do, and `done_by` says where you should be at the end. The page marks the current week.
-- `checkpoint`: a date to check progress against (`date` and `text`).
-- `tip`: a short tip (`text` only).
+## Editing the CSVs
 
-The plan page also lists the priority's units with their current state from `inventory.csv`, so the progress bar moves as you update states, along with live countdowns, weekly pace estimates (models/week and hours/week), and `localStorage`-persisted week/checkpoint tick boxes.
+Valid states in `inventory.csv`: `Unbuilt`, `Built`, `Primed`, `Painted`, or blank (shown as **Not set**).
 
-## Interactive web features
+| File | Columns & notes |
+| --- | --- |
+| `armies.csv` | `game_system` (`40k`, `AoS`, `Kill Team`, `Warcry`), `army` (must match `inventory.csv`), `main` (`yes` for main army), `notes`, `owner` (optional; shown on pages, left out of overall totals) |
+| `inventory.csv` | `game_system`, `army`, `box`, `spearhead` (AoS Spearhead name, or blank for extras), `unit_name`, `model_count`, `state`, `notes`, `also_in` (optional `game/army`, `;`-separated; shown on both pages, counted once in overall totals) |
+| `priorities.csv` | `rank` (`1` is highest), `game_system`, `army`, optional `spearhead` / `unit_name`, `goal`, `due` (`YYYY-MM-DD`), `notes`, optional `plan` (`<name>` matching `plans/<name>.csv` → `docs/plan-<name>.html`) |
+| `plans/<name>.csv` | `kind` (`intro`, `week`, `checkpoint`, `tip`), `date` (`YYYY-MM-DD`; Monday for `week`, required for `week`/`checkpoint`), `text`, `done_by` |
 
-- **Tonight's Hobby Picker** (`docs/index.html`): pick your available time (**30 min**, **60 min**, **90+ min**) and focus (**Smart Pick**, **Priority First**, **Build / Clip**, **Prime**, **Paint Batch**, **Quick Win**) to get a concrete next hobby session, shuffle alternatives, and jump straight to the unit's army table.
-- **Collection Timeline** (`docs/index.html`): an interactive SVG stacked-bar chart built automatically from the git history of `inventory.csv`, with a **Models / Share** toggle and per-commit breakdown on hover, tap, or keyboard focus.
-- **Plan countdown, pace, and checklist** (`docs/plan-*.html` & priority cards): browser-side countdowns to the finish-by checkpoint and event date, required weekly models/hours pace against the plan's capacity, and tick boxes saved locally in the browser.
+Rows sharing `(game_system, army, spearhead, unit_name, state)` merge automatically (`Box A + Box B`). To track partial progress (e.g. 5 of 10 painted), split the unit into two rows with different states. Add a new purchase as `Unbuilt` (or blank), update `state` as models progress, or delete the row when sold.
 
-## The states
+## Build & Test
 
-| State     | Meaning                                        |
-|-----------|------------------------------------------------|
-| `Unbuilt` | Still on the sprue or in the box               |
-| `Built`   | Assembled, not yet primed                      |
-| `Primed`  | Primed, not yet painted                        |
-| `Painted` | Finished. This is the final state              |
-| *(blank)* | Not set yet; shown as **Not set**, separately  |
-
-## armies.csv
-
-Every army I collect, one row each, so an army shows up even before any units are logged.
-
-| Column        | What goes in it                                 |
-|---------------|-------------------------------------------------|
-| `game_system` | `40k`, `AoS`, `Warcry` or `Kill Team`               |
-| `army`        | Army name, spelled the same as in inventory.csv |
-| `main`        | `yes` for my main army (listed first, marked)   |
-| `notes`       | Anything else                                   |
-| `owner`       | Optional. Whose models these are if not yours (for example `Kevin's wife`). That army shows on the pages but stays out of the overall totals. |
-
-## inventory.csv
-
-One row per unit (or part of a unit):
-
-| Column        | What goes in it                                                        | Example              |
-|---------------|------------------------------------------------------------------------|----------------------|
-| `game_system` | `40k`, `AoS`, `Warcry` or `Kill Team`                                    | `AoS`                |
-| `army`        | Army it belongs to; this decides its page                               | `Skaven`             |
-| `box`         | The box it came from                                                    | `Skaventide`         |
-| `spearhead`   | AoS only: the Spearhead it counts toward. Blank means an extra model    | `Gnawfeast Clawpack` |
-| `unit_name`   | Unit or kit name                                                        | `Clanrats`           |
-| `model_count` | Number of models                                                        | `20`                 |
-| `state`       | `Unbuilt`, `Built`, `Primed`, `Painted`, or blank for not set           | `Primed`             |
-| `notes`       | Anything else (magnetized, kitbash, colour scheme)                      |                      |
-| `also_in`     | Optional. Another army these same models also count toward, written as `game/army` (several separated by `;`). They show on both pages but count once in the overall totals. | `40k/Orks` |
-
-```csv
-AoS,Skaven,Skaventide,Gnawfeast Clawpack,Clanrats,20,Primed,Two units of 10
-```
-
-On each Age of Sigmar army page, units with a `spearhead` value come first, grouped by Spearhead. Everything else is listed underneath as **Other models (not in a Spearhead)**. That's how the extra models from the Skaventide and Dominion launch boxes are kept apart.
-
-Rows for the same unit in the same state are combined into one line on the pages, whatever box they came from. The Box column then lists every source, for example `Indomitus (Space Marine half) + Extras`. Rows stay separate only when they sit in different sections (a Spearhead and the extras below it).
-
-If part of a unit is further along than the rest (say 5 of 10 painted), split it into two rows with the same unit name.
-
-## Adding or updating a unit
-
-- **New purchase:** add a row (with the army in `armies.csv` if it's a new one), state `Unbuilt` or blank.
-- **Progress:** change the `state` on that row (e.g. `Built` to `Primed`).
-- **Sold or gone:** delete the row.
-
-Edit the CSVs in GitHub's web editor, Excel, Numbers or any text editor, and commit to `main`.
-
-## Rebuilding
-
-**Automatically:** every push to `main` that changes the CSVs, plans, or generator runs the *Rebuild army pages* GitHub Action with full git history. It regenerates `SUMMARY.md`, `armies/`, and `docs/` (including `docs/assets/hobby.css` and `docs/assets/hobby.js`), commits them back, checks the CSVs, runs the unit tests, and publishes the web page to GitHub Pages. Pull requests from branches in this repository run the *Test and auto-merge* workflow and merge automatically into `main` (triggering a rebuild and GitHub Pages deploy) once checks pass, with no manual review required. If a row has a typo (an unknown state, or a model count that isn't a number), that row is skipped and the run is marked failed so you notice. You can also start it by hand from the Actions tab.
-
-**Locally:**
+Requires Python 3 (stdlib only); Node is optional for JS syntax/logic checks in `test_summarize.py`.
 
 ```sh
-python3 summarize.py                       # rebuild everything and print totals
-python3 summarize.py --check               # only check the CSVs for typos
-python3 summarize.py --history-repo PATH   # take the Collection Timeline from another checkout
-python3 -m unittest test_summarize.py -v   # run the test suite
+python3 summarize.py --check               # validate CSVs and plans; writes nothing
+python3 summarize.py                       # rebuild SUMMARY.md, armies/, docs/, and README priorities
+python3 summarize.py --history-repo PATH   # read Collection Timeline commits from another checkout
+python3 -m unittest test_summarize.py -v   # run all 30 tests (uses temp dirs; leaves repo clean)
+node --check docs/assets/app.js && node --check docs/assets/hobby.js
 ```
 
-It uses only the Python standard library. Open `docs/index.html` in a browser to preview the web page. Don't edit generated files by hand; the next rebuild overwrites them.
+Open `docs/index.html` in a browser to preview locally.
 
-## Sources for box contents
+## Deploy
 
-Box contents and Spearhead line-ups were checked against Warhammer Community's Spearhead rules sheets, Warhammer Community and Tale of Painters for Skaventide, Goonhammer for Dominion, and retailer listings for the Spearhead and Vanguard boxes.
+GitHub Pages is configured to deploy from **GitHub Actions** (`Settings > Pages > Source: GitHub Actions`).
 
-## GitHub Pages setup
-
-One-time, already done: in **Settings > Pages**, **Source** is set to **GitHub Actions**.
+- **Direct push to `main`** touching CSVs, `plans/**`, `summarize.py`, `test_summarize.py`, `docs/assets/**`, or `.github/workflows/build-summary.yml` runs **Rebuild army pages** (full-history clone → `summarize.py` → commit any diff back to `main` → `--check` + `unittest` → deploy `docs/` to GitHub Pages). You can also trigger it manually from the Actions tab.
+- **Same-repo pull requests** run **Test and auto-merge** (`.github/workflows/ci.yml`), merge automatically once checks pass (unless marked draft), and chain into **Rebuild army pages** via `workflow_run`.
