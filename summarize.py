@@ -966,9 +966,11 @@ def render_army_section(army, show_sys_badge: bool) -> str:
                 '</div>'
             )
         bar_wrap = f'<div class="army-bar-wrap">{bar_html(army["units"], "army-bar")}</div>'
+        army_recipes_html = render_army_recipes(aid)
         body_html = (
             '<div class="army-body">'
             '<p class="empty-state nomatch" hidden>No units in this army match the active filters.</p>'
+            f'{army_recipes_html}'
             f'{"".join(grps_html)}'
             '</div>'
         )
@@ -1003,9 +1005,6 @@ def render_html_doc(page_kind: str, meta: dict, page_title: str, description: st
         f'  <title>{esc(page_title)}</title>\n'
         f'  <meta name="description" content="{esc(description)}">\n'
         f'  <link rel="icon" type="image/svg+xml" href="{FAVICON_SVG}">\n'
-        '  <link rel="preconnect" href="https://fonts.googleapis.com">\n'
-        '  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
-        '  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">\n'
         '  <link rel="stylesheet" href="assets/style.css">\n'
         '  <link rel="stylesheet" href="assets/hobby.css">\n'
         '</head>\n'
@@ -1030,9 +1029,11 @@ def build_home_page(all_units, armies, prios, systems, snapshots=()) -> str:
     has_spearheads = any(u["spearhead"] for a in armies for u in a["units"])
     owners = sorted({a["owner"] for a in armies if a["owner"]})
 
+    picker_data = hobby_picker_data(all_units, armies, prios)
     parts = [
         render_priorities(prios),
-        render_hobby_picker(hobby_picker_data(all_units, armies, prios)),
+        render_hobby_picker(picker_data),
+        render_hobby_bench(picker_data, default_filter="all", featured_army=""),
         render_realm_portals(armies, systems),
         render_timeline(snapshots),
         '<div class="section-heading">'
@@ -1211,6 +1212,15 @@ def build_plan_page(prio, all_units, armies, systems) -> str:
     if plan["tip"]:
         parts.append('<div class="section-heading"><h2>Tips that keep it moving</h2></div>')
         parts.append('<ul class="plan-list">' + "".join(f'<li>{esc(r["text"])}</li>' for r in plan["tip"]) + "</ul>")
+
+    plan_picker_data = hobby_picker_data(units, armies, [prio])
+    parts.append(
+        render_hobby_bench(
+            plan_picker_data,
+            default_filter="fyrd" if prio["plan_name"] == "magmic-fyrd" else "all",
+            featured_army=anchor(army),
+        )
+    )
 
     return render_html_doc(
         page_kind="plan",
@@ -1443,7 +1453,8 @@ def render_hobby_picker(data) -> str:
         '<div class="picker-kicker">Tonight\'s Hobby Picker</div>'
         '<h2 class="picker-title">What should I work on tonight?</h2>'
         '</div>'
-        f'<span class="picker-sub">{len(data["units"])} unfinished units \u00b7 {n_models} models still on the pile</span>'
+        f'<span class="picker-sub">{len(data["units"])} unfinished units \u00b7 {n_models} models still on the pile '
+        f'\u00b7 <a class="bench-jump-link" href="#hobby-bench">\U0001f525 Open Hobby Bench \u2193</a></span>'
         '</div>'
         '<div class="picker-controls">'
         '<div class="picker-control"><span class="filter-label">Time tonight</span>'
@@ -1455,6 +1466,427 @@ def render_hobby_picker(data) -> str:
         '<p class="picker-empty">Turn on JavaScript to get tonight\'s pick.</p>'
         '</div>'
         f'{json_script("hobby-data", data)}'
+        '</section>'
+    )
+
+
+# ---------------------------------------------------------------- Interactive Hobby Bench
+
+BATCH_PIPELINE_STAGES = [
+    "Clip & Clean",
+    "Assemble",
+    "Gap Fill",
+    "Prime",
+    "Basecoats",
+    "Wash / Shade",
+    "Layer & Highlight",
+    "Basing & Varnish",
+]
+
+FORGE_PRESETS = [
+    (15, "15m Quick Prime"),
+    (30, "30m Basecoat Sprint"),
+    (45, "45m Shade & Layer"),
+    (60, "60m Deep Forge Focus"),
+]
+
+WHEEL_FILTERS = [
+    ("all", "All Unpainted"),
+    ("fyrd", "AdeptiCon Magmic Fyrd"),
+    ("quick", "Quick Wins (\u2264 3 models)"),
+    ("ready", "Built & Ready to Paint"),
+]
+
+PAINT_RECIPES = [
+    {
+        "id": "fyreslayers-flesh",
+        "armyId": "aos-fyreslayers",
+        "army": "Magmic Fyrd Fyreslayers",
+        "system": "AoS",
+        "plan": "magmic-fyrd",
+        "title": "Fyreslayer Flesh",
+        "summary": "Warm sun-forged duardin skin with crisp muscle definition.",
+        "steps": [
+            {"stage": "Base", "paint": "Bugman's Glow", "hex": "#834F44", "note": "Two thin coats over warm or grey primer"},
+            {"stage": "Shade", "paint": "Reikland Fleshshade", "hex": "#7A3422", "note": "Work into muscle recesses and knuckles"},
+            {"stage": "Layer", "paint": "Cadian Fleshtone", "hex": "#C77E5C", "note": "Re-establish raised musculature and shoulders"},
+            {"stage": "Highlight", "paint": "Kislev Flesh", "hex": "#D6A27C", "note": "Fine edge on brows, nose, and top deltoids"},
+        ],
+    },
+    {
+        "id": "fyreslayers-runes",
+        "armyId": "aos-fyreslayers",
+        "army": "Magmic Fyrd Fyreslayers",
+        "system": "AoS",
+        "plan": "magmic-fyrd",
+        "title": "Volcanic Magma Runes",
+        "summary": "Molten ur-gold runes and blazing crests that pop from tabletop distance.",
+        "steps": [
+            {"stage": "Base", "paint": "Mephiston Red", "hex": "#9A1115", "note": "Coat runes, mohawk roots, and hearth-braziers"},
+            {"stage": "Layer", "paint": "Troll Slayer Orange", "hex": "#F16C23", "note": "Build bright mid-glow across upper curves"},
+            {"stage": "Layer", "paint": "Fire Dragon Bright", "hex": "#F58C29", "note": "Focus on inner rune centers and flame tips"},
+            {"stage": "Highlight", "paint": "Flash Gitz Yellow", "hex": "#FFF300", "note": "Pinpoint hot-core dots in deepest magma cracks"},
+        ],
+    },
+    {
+        "id": "fyreslayers-gold",
+        "armyId": "aos-fyreslayers",
+        "army": "Magmic Fyrd Fyreslayers",
+        "system": "AoS",
+        "plan": "magmic-fyrd",
+        "title": "Burnished Gold & Brass",
+        "summary": "Forge-heated ur-gold weapons, crests, and axe trim.",
+        "steps": [
+            {"stage": "Base", "paint": "Retributor Armour", "hex": "#C39E46", "note": "Solid metallic base on all runes and crests"},
+            {"stage": "Shade", "paint": "Agrax Earthshade", "hex": "#3D2E1E", "note": "Deepen rivets, beard clasps, and axe engravings"},
+            {"stage": "Layer", "paint": "Auric Armour Gold", "hex": "#E5C158", "note": "Restore luster on raised bevels and trims"},
+            {"stage": "Highlight", "paint": "Stormhost Silver", "hex": "#D0D6D8", "note": "Tiny specular dots on corners and axe edges"},
+        ],
+    },
+    {
+        "id": "fyreslayers-base",
+        "armyId": "aos-fyreslayers",
+        "army": "Magmic Fyrd Fyreslayers",
+        "system": "AoS",
+        "plan": "magmic-fyrd",
+        "title": "Ash & Lava Base",
+        "summary": "Charred Aqshy basalt stone framing glowing lava fissures.",
+        "steps": [
+            {"stage": "Base", "paint": "Abaddon Black", "hex": "#18191B", "note": "Charred basalt rock and bevelled base rim"},
+            {"stage": "Layer", "paint": "Eshin Grey", "hex": "#4A4F54", "note": "Heavy drybrush across textured volcanic stone"},
+            {"stage": "Highlight", "paint": "Dawnstone", "hex": "#7A8085", "note": "Light top-edge drybrush for ash-dusted ridges"},
+            {"stage": "Highlight", "paint": "Troll Slayer Orange", "hex": "#F16C23", "note": "Lava channels, finished with Yriel Yellow (#FFD900) core"},
+        ],
+    },
+    {
+        "id": "da-caliban-green",
+        "armyId": "40k-dark-angels",
+        "army": "Dark Angels",
+        "system": "40k",
+        "plan": "",
+        "title": "Caliban Green Armor",
+        "summary": "Classic moody First Legion power armor with razor-sharp edge highlights.",
+        "steps": [
+            {"stage": "Base", "paint": "Caliban Green", "hex": "#003D15", "note": "Smooth basecoat across all ceramite panels"},
+            {"stage": "Shade", "paint": "Nuln Oil", "hex": "#181A1C", "note": "Recess shade panel lines, vents, and armor joints"},
+            {"stage": "Layer", "paint": "Warpstone Glow", "hex": "#1E7332", "note": "Clean chunky edge highlight on upward-facing edges"},
+            {"stage": "Highlight", "paint": "Moot Green", "hex": "#52B244", "note": "Fine corner-only specular highlight on helmets & pauldrons"},
+        ],
+    },
+    {
+        "id": "da-deathwing-bone",
+        "armyId": "40k-dark-angels",
+        "army": "Dark Angels",
+        "system": "40k",
+        "plan": "",
+        "title": "Bone Deathwing",
+        "summary": "Warm parchment-ivory Terminator armor for the 1st Company.",
+        "steps": [
+            {"stage": "Base", "paint": "Zandri Dust", "hex": "#988E56", "note": "Warm khaki foundation for even ivory coverage"},
+            {"stage": "Shade", "paint": "Seraphim Sepia", "hex": "#845125", "note": "Controlled wash into recesses and shoulder trim"},
+            {"stage": "Layer", "paint": "Ushabti Bone", "hex": "#BCAD7E", "note": "Build smooth bone plates leaving sepia in joints"},
+            {"stage": "Highlight", "paint": "Screaming Skull", "hex": "#D9D2B0", "note": "Crisp final edge highlight on knee pads & greaves"},
+        ],
+    },
+    {
+        "id": "da-crimson-robes",
+        "armyId": "40k-dark-angels",
+        "army": "Dark Angels",
+        "system": "40k",
+        "plan": "",
+        "title": "Crimson Robes",
+        "summary": "Rich monastic crimson for Inner Circle tabards, hoods, and wax seals.",
+        "steps": [
+            {"stage": "Base", "paint": "Khorne Red", "hex": "#650001", "note": "Deep crimson base over robes and weapon casings"},
+            {"stage": "Shade", "paint": "Carroburg Crimson", "hex": "#571723", "note": "Pool into cloth folds and undersides of cloaks"},
+            {"stage": "Layer", "paint": "Wazdakka Red", "hex": "#88181B", "note": "Glaze and layer onto raised drapery ridges"},
+            {"stage": "Highlight", "paint": "Wild Rider Red", "hex": "#E62E25", "note": "Sharp top folds and hem edges for tabletop pop"},
+        ],
+    },
+    {
+        "id": "csm-black-gold",
+        "armyId": "40k-chaos-space-marines",
+        "army": "Chaos Space Marines",
+        "system": "40k",
+        "plan": "",
+        "title": "Black & Gold Trim",
+        "summary": "Black Legion obsidian ceramite paired with ornate gilded Chaos trim.",
+        "steps": [
+            {"stage": "Base", "paint": "Abaddon Black", "hex": "#18191B", "note": "Rich matte black armor panels (edge with Dark Reaper)"},
+            {"stage": "Base", "paint": "Retributor Armour", "hex": "#C39E46", "note": "Carefully block in baroque Chaos armor trim"},
+            {"stage": "Shade", "paint": "Agrax Earthshade", "hex": "#3D2E1E", "note": "Wash gold trim to age and define rivets"},
+            {"stage": "Highlight", "paint": "Liberator Gold", "hex": "#D3B574", "note": "Pick out top trim spikes and horned edges"},
+        ],
+    },
+    {
+        "id": "csm-warp-glow",
+        "armyId": "40k-chaos-space-marines",
+        "army": "Chaos Space Marines",
+        "system": "40k",
+        "plan": "",
+        "title": "Warp Glow",
+        "summary": "Arcane plasma coils, daemonic eyes, and warp-charged vents.",
+        "steps": [
+            {"stage": "Base", "paint": "Kantor Blue", "hex": "#0F2654", "note": "Deep base in plasma troughs and eye lenses"},
+            {"stage": "Layer", "paint": "Thousand Sons Blue", "hex": "#00658B", "note": "Mid-tone across glowing coils and runes"},
+            {"stage": "Layer", "paint": "Ahriman Blue", "hex": "#0093AD", "note": "Concentrate toward the center of the energy source"},
+            {"stage": "Highlight", "paint": "Baharroth Blue", "hex": "#58C1D6", "note": "Bright core dot and subtle OSL edge catch"},
+        ],
+    },
+]
+
+
+def render_recipe_card(recipe: dict, open_by_default: bool = False) -> str:
+    """Render a single expandable Paint Recipe card with hex swatches, step check-offs, and Copy button."""
+    swatches = "".join(
+        f'<span class="rc-mini-swatch" style="--sw:{esc(st["hex"])}" title="{esc(st["paint"])}"></span>'
+        for st in recipe["steps"]
+    )
+    copy_lines = [f'{recipe["title"]} ({recipe["army"]})'] + [
+        f'{i + 1}. [{st["stage"]}] {st["paint"]} ({st["hex"]}) - {st["note"]}'
+        for i, st in enumerate(recipe["steps"])
+    ]
+    copy_payload = "\n".join(copy_lines)
+    steps_html = []
+    for idx, st in enumerate(recipe["steps"]):
+        step_key = f'{recipe["id"]}:{idx}'
+        steps_html.append(
+            '<li class="rc-step">'
+            '<label class="rc-step-label">'
+            f'<input type="checkbox" data-recipe-step="{esc(step_key)}" aria-label="{esc(st["stage"] + ": " + st["paint"])}">'
+            '<span class="rc-check-box" aria-hidden="true"></span>'
+            f'<span class="rc-swatch" style="--sw:{esc(st["hex"])}" aria-hidden="true"></span>'
+            '<span class="rc-step-body">'
+            f'<span class="rc-step-top"><span class="rc-stage">{esc(st["stage"])}</span>'
+            f'<strong class="rc-paint">{esc(st["paint"])}</strong>'
+            f'<code class="rc-hex">{esc(st["hex"])}</code></span>'
+            f'<span class="rc-note">{esc(st["note"])}</span>'
+            '</span></label></li>'
+        )
+    open_attr = " open" if open_by_default else ""
+    return (
+        f'<details class="recipe-card" data-recipe-army="{esc(recipe["armyId"])}" data-recipe-id="{esc(recipe["id"])}"{open_attr}>'
+        '<summary class="recipe-summary">'
+        '<div class="recipe-head-left">'
+        f'<span class="recipe-army-tag">{esc(recipe["army"])}</span>'
+        f'<h4 class="recipe-title">{esc(recipe["title"])}</h4>'
+        '</div>'
+        '<div class="recipe-head-right">'
+        f'<span class="rc-mini-strip" aria-hidden="true">{swatches}</span>'
+        f'<span class="recipe-caret" aria-hidden="true">{CHEVRON_SVG}</span>'
+        '</div></summary>'
+        '<div class="recipe-body">'
+        f'<p class="recipe-summary-text">{esc(recipe["summary"])}</p>'
+        f'<ol class="recipe-steps">{"".join(steps_html)}</ol>'
+        '<div class="recipe-foot">'
+        f'<span class="rc-progress" data-recipe-progress="{esc(recipe["id"])}">0/{len(recipe["steps"])} steps</span>'
+        f'<button type="button" class="toggle-btn rc-copy-btn" data-copy-recipe="{esc(copy_payload)}">\U0001f4cb Copy Paint List</button>'
+        '</div></div></details>'
+    )
+
+
+def render_army_recipes(army_id: str) -> str:
+    """Automatically surface matching Paint Recipe cards inside an army section."""
+    matched = [r for r in PAINT_RECIPES if r["armyId"] == army_id]
+    if not matched:
+        return ""
+    cards = "".join(render_recipe_card(r, open_by_default=False) for r in matched)
+    return (
+        '<div class="army-recipes" aria-label="Curated paint recipes">'
+        '<div class="army-recipes-head">'
+        '<span class="army-recipes-kicker">\U0001f3a8 Curated Paint Recipes</span>'
+        f'<span class="army-recipes-meta">{len(matched)} {"recipe" if len(matched) == 1 else "recipes"} \u00b7 swatches &amp; step check-offs</span>'
+        '</div>'
+        f'<div class="recipe-grid">{cards}</div>'
+        '</div>'
+    )
+
+
+def hobby_bench_data(picker_data: dict, default_filter: str = "all", featured_army: str = "") -> dict:
+    """Payload embedded as #bench-data for the Interactive Hobby Bench."""
+    return {
+        "defaultFilter": default_filter,
+        "featuredArmy": featured_army,
+        "states": STATE_CSS_VAR,
+        "units": picker_data.get("units", []),
+        "stages": BATCH_PIPELINE_STAGES,
+        "presets": [{"minutes": m, "label": lbl} for m, lbl in FORGE_PRESETS],
+        "recipes": PAINT_RECIPES,
+    }
+
+
+def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_army: str = "") -> str:
+    """Render the warm forge-and-parchment Interactive Hobby Bench (Wheel + Forge Timer + Paint Recipes)."""
+    units = picker_data.get("units", [])
+    if not units:
+        return ""
+    bench_payload = hobby_bench_data(picker_data, default_filter=default_filter, featured_army=featured_army)
+
+    # Wheel filter chips
+    wheel_chips = "".join(
+        f'<button type="button" class="chip" data-wheel-filter="{esc(k)}" '
+        f'aria-pressed="{"true" if k == default_filter else "false"}">{esc(lbl)}</button>'
+        for k, lbl in WHEEL_FILTERS
+    )
+
+    # Forge unit selector options
+    unit_opts = "".join(
+        f'<option value="{esc(u["id"])}">{esc(u["unit"])} \u2014 {esc(u["army"])} ({u["models"]} \u00b7 {esc(u["state"])})</option>'
+        for u in units
+    )
+
+    # Forge duration preset buttons
+    preset_btns = "".join(
+        f'<button type="button" class="chip" data-forge-preset="{m}" '
+        f'aria-pressed="{"true" if m == 30 else "false"}">{esc(lbl)}</button>'
+        for m, lbl in FORGE_PRESETS
+    )
+
+    # 8-Stage batch pipeline checklist
+    stage_items = "".join(
+        '<li class="pipe-item">'
+        '<label class="pipe-label">'
+        f'<input type="checkbox" data-pipeline-step="{i}" aria-label="{esc(stage)}">'
+        '<span class="pipe-box" aria-hidden="true"></span>'
+        f'<span class="pipe-num">{i + 1}</span>'
+        f'<span class="pipe-text">{esc(stage)}</span>'
+        '</label></li>'
+        for i, stage in enumerate(BATCH_PIPELINE_STAGES)
+    )
+
+    # Paint recipe army filter tabs
+    recipe_armies = []
+    seen_a = set()
+    for r in PAINT_RECIPES:
+        if r["armyId"] not in seen_a:
+            seen_a.add(r["armyId"])
+            recipe_armies.append((r["armyId"], r["army"]))
+    active_recipe_tab = featured_army if featured_army in seen_a else "all"
+    recipe_tabs = [
+        f'<button type="button" class="chip" data-recipe-tab="all" '
+        f'aria-pressed="{"true" if active_recipe_tab == "all" else "false"}">All Armies</button>'
+    ]
+    for aid, aname in recipe_armies:
+        recipe_tabs.append(
+            f'<button type="button" class="chip" data-recipe-tab="{esc(aid)}" '
+            f'aria-pressed="{"true" if active_recipe_tab == aid else "false"}">{esc(aname)}</button>'
+        )
+
+    recipe_cards = "".join(
+        render_recipe_card(r, open_by_default=(bool(featured_army) and r["armyId"] == featured_army))
+        for r in PAINT_RECIPES
+    )
+
+    return (
+        '<section class="bench-panel" id="hobby-bench" aria-label="Interactive Hobby Bench">'
+        '<div class="bench-head">'
+        '<div>'
+        '<div class="picker-kicker">\U0001f525 Forge &amp; Parchment Studio</div>'
+        '<h2 class="picker-title">Hobby Bench</h2>'
+        '</div>'
+        '<div class="bench-head-actions">'
+        '<button type="button" class="toggle-btn" id="wheel-sound-btn" aria-pressed="false" title="Toggle procedural forge audio">'
+        '\U0001f507 Sound Off</button>'
+        '</div>'
+        '</div>'
+
+        '<div class="bench-grid">'
+        # Left column: Spin the Pile Wheel
+        '<div class="bench-card wheel-card">'
+        '<div class="bench-card-head">'
+        '<div class="bench-card-kicker">\U0001f3a1 Spin the Pile</div>'
+        '<h3 class="bench-card-title">Fate of the Unpainted</h3>'
+        '</div>'
+        f'<div class="chip-row wheel-filters" role="group" aria-label="Wheel slice filter">{wheel_chips}</div>'
+        '<div class="wheel-stage">'
+        '<canvas id="wheel-canvas" width="340" height="340" aria-label="Spin the Pile prize wheel"></canvas>'
+        '</div>'
+        '<div class="wheel-controls">'
+        '<button type="button" class="bench-primary-btn" id="wheel-spin-btn">\U0001f525 Spin the Pile</button>'
+        '<button type="button" class="toggle-btn" id="wheel-shuffle-btn">\u21bb Shuffle Slices</button>'
+        '</div>'
+        '<div class="wheel-pool-meta" id="wheel-pool-meta"></div>'
+        '<div class="wheel-result" id="wheel-result" aria-live="polite">'
+        '<p class="wheel-result-hint">Spin the wheel to pick a unit from your live pile.</p>'
+        '</div>'
+        '</div>'
+
+        # Right column: Forge Painting Session Coach & Batch Pipeline Timer
+        '<div class="bench-card forge-card">'
+        '<div class="bench-card-head">'
+        '<div class="bench-card-kicker">\u23f1\ufe0f Forge Session Coach</div>'
+        '<h3 class="bench-card-title">Painting Timer &amp; Batch Pipeline</h3>'
+        '</div>'
+
+        '<div class="forge-unit-row">'
+        '<label class="filter-label" for="forge-unit-select">Active Unit on the Bench</label>'
+        f'<select id="forge-unit-select" class="forge-select">{unit_opts}</select>'
+        '</div>'
+
+        '<div class="forge-presets-wrap">'
+        '<span class="filter-label">Session Duration</span>'
+        '<div class="forge-presets-row">'
+        f'<div class="chip-row" role="group" aria-label="Session duration presets">{preset_btns}</div>'
+        '<label class="forge-custom-wrap" for="forge-custom-min">'
+        '<span>Custom</span>'
+        '<input type="number" id="forge-custom-min" class="forge-custom-input" min="1" max="180" value="30" aria-label="Custom minutes">'
+        '<span>min</span>'
+        '</label>'
+        '</div>'
+        '</div>'
+
+        '<div class="forge-timer-layout">'
+        '<div class="forge-ring-wrap">'
+        '<svg class="forge-ring-svg" viewBox="0 0 180 180" aria-hidden="true">'
+        '<circle class="forge-ring-track" cx="90" cy="90" r="76"/>'
+        '<circle class="forge-ring-progress" id="forge-ring-progress" cx="90" cy="90" r="76" '
+        'stroke-dasharray="477.52" stroke-dashoffset="0"/>'
+        '</svg>'
+        '<div class="forge-ring-center">'
+        '<div class="forge-time-display" id="forge-time-display">30:00</div>'
+        '<div class="forge-unit-label" id="forge-unit-label">Ready to forge</div>'
+        '</div>'
+        '</div>'
+        '<div class="forge-timer-controls">'
+        '<button type="button" class="bench-primary-btn" id="forge-start-btn">\u25b6 Start Session</button>'
+        '<button type="button" class="toggle-btn" id="forge-reset-btn">Reset</button>'
+        '<button type="button" class="toggle-btn forge-done-btn" id="forge-complete-btn">\u2713 Log Complete</button>'
+        '</div>'
+        '</div>'
+
+        '<div class="forge-pipeline">'
+        '<div class="forge-pipeline-head">'
+        '<span class="filter-label">8-Stage Miniature Batch Pipeline</span>'
+        '<span class="forge-pipeline-progress" id="forge-pipeline-progress">0 / 8 stages</span>'
+        '</div>'
+        f'<ol class="pipe-grid" id="forge-pipeline-list">{stage_items}</ol>'
+        '</div>'
+
+        '<div class="forge-streak-bar">'
+        '<div class="forge-streak-stats">'
+        '<span class="streak-badge" id="forge-streak-badge">\U0001f525 Ready to ignite</span>'
+        '<span class="streak-stat"><b id="forge-total-mins">0 min</b> painted</span>'
+        '<span class="streak-stat"><b id="forge-total-sessions">0</b> sessions</span>'
+        '</div>'
+        '<button type="button" class="link-btn" id="forge-log-reset">Reset Log</button>'
+        '</div>'
+        '<ul class="forge-log-list" id="forge-log-list" aria-label="Recent painting sessions"></ul>'
+        '</div>'
+        '</div>'
+
+        # Bottom full-width section: Curated Paint Recipe Studio
+        '<div class="bench-recipes" id="bench-recipes">'
+        '<div class="bench-recipes-head">'
+        '<div>'
+        '<div class="bench-card-kicker">\U0001f3a8 Paint Recipe Studio</div>'
+        '<h3 class="bench-card-title">Curated Swatches &amp; Step Triads</h3>'
+        '</div>'
+        f'<div class="chip-row" role="group" aria-label="Filter recipes by army">{"".join(recipe_tabs)}</div>'
+        '</div>'
+        f'<div class="recipe-grid">{recipe_cards}</div>'
+        '</div>'
+
+        f'{json_script("bench-data", bench_payload)}'
         '</section>'
     )
 
@@ -2455,8 +2887,865 @@ section.army-section.section-flash {
 
 @media (prefers-reduced-motion: reduce) {
   .pick-card,
-  tr.row-flash td {
+  tr.row-flash td,
+  .forge-ring-wrap.is-running .forge-ring-progress {
     animation: none;
+  }
+}
+
+/* ---------- Interactive Hobby Bench (Forge & Parchment Studio) ---------- */
+
+.bench-jump-link {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bench-panel {
+  position: relative;
+  margin: 0 0 28px;
+  padding: 22px 24px;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(224, 130, 47, 0.42);
+  background:
+    radial-gradient(ellipse 65% 90% at 100% 0%, rgba(224, 130, 47, 0.14), transparent 62%),
+    radial-gradient(ellipse 60% 80% at 0% 100%, var(--accent-soft), transparent 62%),
+    linear-gradient(165deg, rgba(35, 25, 19, 0.96), rgba(15, 17, 21, 0.98) 62%);
+  box-shadow: var(--shadow-card);
+  scroll-margin-top: 76px;
+}
+
+.bench-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.bench-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bench-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.bench-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background: rgba(12, 14, 18, 0.8);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-soft);
+}
+
+.bench-card-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e89b52;
+  margin-bottom: 2px;
+}
+
+.bench-card-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.bench-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(245, 168, 86, 0.65);
+  background: linear-gradient(180deg, #e09643, #b96822);
+  color: #140c05;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(224, 130, 47, 0.25);
+  transition: transform 140ms var(--ease), filter 140ms var(--ease), opacity 140ms var(--ease);
+}
+
+.bench-primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.bench-primary-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.bench-primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Spin the Pile Wheel */
+.wheel-filters {
+  gap: 6px;
+}
+
+.wheel-filters .chip {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  min-height: 30px;
+}
+
+.wheel-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 0;
+}
+
+#wheel-canvas {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+}
+
+.wheel-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.wheel-pool-meta {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.wheel-result {
+  padding: 13px 15px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(24, 21, 18, 0.82);
+}
+
+.wheel-result.has-pick {
+  border-color: rgba(224, 130, 47, 0.52);
+  box-shadow: inset 3px 0 0 #e0822f;
+}
+
+.wheel-result-hint {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.wheel-pick-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.wheel-pick-army {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.wheel-pick-unit {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  color: var(--ink);
+}
+
+.wheel-pick-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  margin-bottom: 10px;
+}
+
+/* Forge Session Coach */
+.forge-select {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.86rem;
+}
+
+.forge-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.forge-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.forge-presets-row .chip {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  min-height: 30px;
+}
+
+.forge-custom-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.forge-custom-input {
+  width: 54px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.forge-timer-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 18px 22px;
+  padding: 10px 0 4px;
+}
+
+.forge-ring-wrap {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  flex-shrink: 0;
+}
+
+.forge-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.forge-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.09);
+  stroke-width: 10;
+}
+
+.forge-ring-progress {
+  fill: none;
+  stroke: #e0822f;
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 280ms linear, stroke 200ms var(--ease);
+  filter: drop-shadow(0 0 6px rgba(224, 130, 47, 0.5));
+}
+
+.forge-ring-wrap.is-running .forge-ring-progress {
+  animation: forge-pulse 2.2s ease-in-out infinite;
+}
+
+.forge-ring-wrap.is-done .forge-ring-progress {
+  stroke: var(--state-painted);
+  filter: drop-shadow(0 0 8px rgba(62, 165, 109, 0.55));
+}
+
+@keyframes forge-pulse {
+  0%, 100% { filter: drop-shadow(0 0 5px rgba(224, 130, 47, 0.45)); }
+  50% { filter: drop-shadow(0 0 13px rgba(245, 168, 86, 0.85)); }
+}
+
+.forge-ring-center {
+  position: absolute;
+  inset: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.forge-time-display {
+  font-family: var(--font-mono);
+  font-size: 1.95rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.forge-unit-label {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  max-width: 126px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forge-timer-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 160px;
+}
+
+.forge-done-btn {
+  border-color: rgba(62, 165, 109, 0.45);
+  color: #8ee0b0;
+}
+
+.forge-done-btn:hover {
+  background: rgba(62, 165, 109, 0.16);
+  color: #b7f0ce;
+}
+
+/* 8-Stage Batch Pipeline */
+.forge-pipeline {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.forge-pipeline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.forge-pipeline-head .filter-label {
+  margin-bottom: 0;
+}
+
+.forge-pipeline-progress {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--accent);
+}
+
+.pipe-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pipe-item {
+  margin: 0;
+}
+
+.pipe-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  cursor: pointer;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  transition: border-color 140ms var(--ease), background-color 140ms var(--ease);
+}
+
+.pipe-label:hover {
+  border-color: var(--accent-mid);
+  color: var(--ink);
+}
+
+.pipe-label input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.pipe-box {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pipe-box::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  border: solid #08180f;
+  border-width: 0 2px 2px 0;
+  transform: translate(0, -1px) rotate(45deg);
+  opacity: 0;
+}
+
+.pipe-label input:checked + .pipe-box {
+  background: var(--state-painted);
+  border-color: var(--state-painted);
+}
+
+.pipe-label input:checked + .pipe-box::after {
+  opacity: 1;
+}
+
+.pipe-label input:focus-visible + .pipe-box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pipe-item.is-done .pipe-label {
+  border-color: rgba(62, 165, 109, 0.35);
+  background: rgba(62, 165, 109, 0.08);
+  color: var(--ink);
+}
+
+.pipe-item.is-done .pipe-text {
+  text-decoration: line-through;
+  opacity: 0.78;
+}
+
+.pipe-num {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+/* Streak & Session Log */
+.forge-streak-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.forge-streak-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(224, 130, 47, 0.16);
+  border: 1px solid rgba(224, 130, 47, 0.45);
+  color: #f3b579;
+  font-weight: 600;
+  font-size: 0.76rem;
+}
+
+.streak-stat b {
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+
+.forge-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.forge-log-list:empty {
+  display: none;
+}
+
+.forge-log-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+  font-size: 0.77rem;
+  color: var(--ink-secondary);
+}
+
+.forge-log-item strong {
+  color: var(--ink);
+}
+
+.forge-log-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* ---------- Paint Recipe Studio Cards ---------- */
+
+.bench-recipes {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.bench-recipes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.army-recipes {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-mid);
+  background: rgba(12, 14, 18, 0.62);
+}
+
+.army-recipes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.army-recipes-kicker {
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+
+.army-recipes-meta {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+  gap: 12px;
+}
+
+.recipe-card {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: rgba(16, 19, 24, 0.9);
+  overflow: hidden;
+  transition: border-color 150ms var(--ease);
+}
+
+.recipe-card[open] {
+  border-color: var(--accent-mid);
+}
+
+.recipe-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.recipe-summary::-webkit-details-marker {
+  display: none;
+}
+
+.recipe-summary:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.recipe-head-left {
+  min-width: 0;
+}
+
+.recipe-army-tag {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.recipe-title {
+  margin: 2px 0 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.recipe-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.rc-mini-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rc-mini-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--sw);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.recipe-caret {
+  display: inline-flex;
+  color: var(--ink-muted);
+  transition: transform 180ms var(--ease);
+}
+
+.recipe-card[open] .recipe-caret {
+  transform: rotate(180deg);
+}
+
+.recipe-body {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.recipe-summary-text {
+  margin: 10px 0;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.recipe-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rc-step-label {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  cursor: pointer;
+}
+
+.rc-step-label:hover {
+  border-color: var(--border-strong);
+}
+
+.rc-step-label input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.rc-check-box {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rc-check-box::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  border: solid #08180f;
+  border-width: 0 2px 2px 0;
+  transform: translate(0, -1px) rotate(45deg);
+  opacity: 0;
+}
+
+.rc-step-label input:checked + .rc-check-box {
+  background: var(--state-painted);
+  border-color: var(--state-painted);
+}
+
+.rc-step-label input:checked + .rc-check-box::after {
+  opacity: 1;
+}
+
+.rc-step.is-checked .rc-paint {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+.rc-swatch {
+  margin-top: 1px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--sw);
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25), 0 1px 4px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+}
+
+.rc-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rc-step-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rc-stage {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--accent);
+}
+
+.rc-paint {
+  font-size: 0.83rem;
+  color: var(--ink);
+}
+
+.rc-hex {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.rc-note {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.recipe-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.rc-progress {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.rc-copy-btn {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 0.76rem;
+}
+
+@media (max-width: 920px) {
+  .bench-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .bench-panel {
+    padding: 16px 14px;
+  }
+
+  .bench-card {
+    padding: 14px;
+  }
+
+  .pipe-grid,
+  .recipe-grid {
+    grid-template-columns: 1fr;
   }
 }
 """
@@ -2847,6 +4136,7 @@ HOBBY_JS = r"""/* Pile of Potential: Tonight's Hobby Picker, build plan countdow
         '<div class="pick-actions">' +
         '<a class="pick-jump" href="' + esc(jumpHref) + '" data-pick-jump="' + esc(u.armyId) + '" data-pick-unit="' +
         esc(u.unit) + '">Jump to ' + esc(u.army) + " \u2192</a>" + plan +
+        '<button type="button" class="toggle-btn" data-pick-bench="' + esc(u.id) + '">🔥 Load in Forge Timer</button>' +
         '<button type="button" class="toggle-btn pick-next" data-pick-next>\u21bb Shuffle \u00b7 next idea</button>' +
         "</div></article>";
       var alts = [];
@@ -2882,12 +4172,15 @@ HOBBY_JS = r"""/* Pile of Potential: Tonight's Hobby Picker, build plan countdow
       var next = e.target.closest("[data-pick-next]");
       var alt = e.target.closest("[data-pick-alt]");
       var jump = e.target.closest("[data-pick-jump]");
+      var benchBtn = e.target.closest("[data-pick-bench]");
       if (next) {
         st.index += 1;
         render();
       } else if (alt) {
         st.index = +alt.getAttribute("data-pick-alt");
         render();
+      } else if (benchBtn && typeof root.__loadBenchUnit === "function") {
+        root.__loadBenchUnit(benchBtn.getAttribute("data-pick-bench"), true);
       } else if (jump && jumpToArmy(jump.getAttribute("data-pick-jump"), jump.getAttribute("data-pick-unit"))) {
         e.preventDefault();
       }
@@ -3028,6 +4321,874 @@ HOBBY_JS = r"""/* Pile of Potential: Tonight's Hobby Picker, build plan countdow
     });
   }
 
+  // ------------------------------------------------------------ Interactive Hobby Bench
+
+  var WHEEL_PALETTE = [
+    "#8f4124", "#273545", "#a36c26", "#2c463c",
+    "#6b2b30", "#3a344c", "#8c5723", "#253e4a",
+    "#7c3426", "#314232", "#99652c", "#342d40"
+  ];
+
+  function filterWheelUnits(units, filterKey) {
+    var list = units || [];
+    if (filterKey === "fyrd") {
+      return list.filter(function (u) {
+        return u.spearhead === "Magmic Fyrd" || u.plan === "magmic-fyrd";
+      });
+    }
+    if (filterKey === "quick") {
+      return list.filter(function (u) { return u.models <= 3; });
+    }
+    if (filterKey === "ready") {
+      return list.filter(function (u) { return u.state === "Built" || u.state === "Primed"; });
+    }
+    return list.slice();
+  }
+
+  function formatTimer(totalSeconds) {
+    var s = Math.max(0, Math.round(totalSeconds));
+    var mins = Math.floor(s / 60);
+    var secs = s % 60;
+    return pad(mins) + ":" + pad(secs);
+  }
+
+  function prevDay(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+  }
+
+  function computeStreak(sessions, now) {
+    if (!sessions || !sessions.length) return 0;
+    var days = {};
+    sessions.forEach(function (entry) {
+      if (entry && entry.date) days[entry.date] = true;
+    });
+    var today = startOfDay(now || new Date());
+    var cursor = today;
+    if (!days[isoDate(cursor)]) {
+      cursor = prevDay(today);
+      if (!days[isoDate(cursor)]) return 0;
+    }
+    var streak = 0;
+    while (days[isoDate(cursor)]) {
+      streak += 1;
+      cursor = prevDay(cursor);
+    }
+    return streak;
+  }
+
+  function createForgeAudio() {
+    var ctx = null;
+    var enabled = false;
+
+    function ensure() {
+      if (!enabled) return null;
+      try {
+        var Ctor = root.AudioContext || root.webkitAudioContext;
+        if (!Ctor) return null;
+        if (!ctx) ctx = new Ctor();
+        if ((ctx.state === "suspended" || ctx.state === "interrupted") && typeof ctx.resume === "function") {
+          var p = ctx.resume();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+        return ctx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    return {
+      isEnabled: function () { return enabled; },
+      toggle: function () {
+        enabled = !enabled;
+        if (enabled) ensure();
+        return enabled;
+      },
+      playTick: function () {
+        var c = ensure();
+        if (!c) return;
+        try {
+          var t = c.currentTime;
+          var osc = c.createOscillator();
+          var g = c.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(920, t);
+          osc.frequency.exponentialRampToValueAtTime(280, t + 0.025);
+          g.gain.setValueAtTime(0.08, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.028);
+          osc.connect(g);
+          g.connect(c.destination);
+          osc.onended = function () { try { osc.disconnect(); g.disconnect(); } catch (e) {} };
+          osc.start(t);
+          osc.stop(t + 0.03);
+        } catch (e) {}
+      },
+      playWin: function () {
+        var c = ensure();
+        if (!c) return;
+        try {
+          var notes = [523.25, 659.25, 783.99];
+          notes.forEach(function (freq, idx) {
+            var t = c.currentTime + idx * 0.07;
+            var osc = c.createOscillator();
+            var g = c.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.09, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+            osc.connect(g);
+            g.connect(c.destination);
+            osc.onended = function () { try { osc.disconnect(); g.disconnect(); } catch (e) {} };
+            osc.start(t);
+            osc.stop(t + 0.45);
+          });
+        } catch (e) {}
+      },
+      playChime: function () {
+        var c = ensure();
+        if (!c) return;
+        try {
+          var tones = [440, 659.25, 880];
+          tones.forEach(function (freq, idx) {
+            var t = c.currentTime + idx * 0.05;
+            var osc = c.createOscillator();
+            var g = c.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.1 / (idx + 1), t);
+            g.gain.exponentialRampToValueAtTime(0.0008, t + 1.1);
+            osc.connect(g);
+            g.connect(c.destination);
+            osc.onended = function () { try { osc.disconnect(); g.disconnect(); } catch (e) {} };
+            osc.start(t);
+            osc.stop(t + 1.15);
+          });
+        } catch (e) {}
+      }
+    };
+  }
+
+  function copyText(text, onDone) {
+    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        onDone(true);
+      }, function () {
+        fallbackCopy(text, onDone);
+      });
+      return;
+    }
+    fallbackCopy(text, onDone);
+  }
+
+  function fallbackCopy(text, onDone) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      if (typeof ta.setSelectionRange === "function") ta.setSelectionRange(0, text.length);
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      onDone(!!ok);
+    } catch (e) {
+      onDone(false);
+    }
+  }
+
+  function initRecipes() {
+    var allBoxes = [].slice.call(document.querySelectorAll("input[data-recipe-step]"));
+    var copyBtns = [].slice.call(document.querySelectorAll("[data-copy-recipe]"));
+    var tabBtns = [].slice.call(document.querySelectorAll("[data-recipe-tab]"));
+    if (!allBoxes.length && !copyBtns.length && !tabBtns.length) return;
+
+    var checked = load("pop-bench-recipes") || {};
+
+    function syncRecipeState() {
+      var countsByRecipe = {};
+      allBoxes.forEach(function (box) {
+        var key = box.getAttribute("data-recipe-step");
+        var on = !!checked[key];
+        box.checked = on;
+        var li = box.closest(".rc-step");
+        if (li) li.classList.toggle("is-checked", on);
+      });
+      document.querySelectorAll(".recipe-card[data-recipe-id]").forEach(function (card) {
+        var rid = card.getAttribute("data-recipe-id");
+        var boxes = card.querySelectorAll("input[data-recipe-step]");
+        var done = 0;
+        boxes.forEach(function (b) { if (b.checked) done += 1; });
+        countsByRecipe[rid] = done + "/" + boxes.length;
+        var prog = card.querySelector("[data-recipe-progress]");
+        if (prog) prog.textContent = done + "/" + boxes.length + " steps";
+      });
+    }
+
+    allBoxes.forEach(function (box) {
+      box.addEventListener("change", function () {
+        var key = box.getAttribute("data-recipe-step");
+        if (box.checked) checked[key] = 1;
+        else delete checked[key];
+        save("pop-bench-recipes", checked);
+        syncRecipeState();
+      });
+    });
+
+    copyBtns.forEach(function (btn) {
+      var orig = btn.textContent;
+      var resetTimer = null;
+      btn.addEventListener("click", function () {
+        var payload = btn.getAttribute("data-copy-recipe") || "";
+        copyText(payload, function (ok) {
+          if (resetTimer) clearTimeout(resetTimer);
+          btn.textContent = ok ? "\u2713 Copied Paint List" : "Copy failed";
+          resetTimer = setTimeout(function () {
+            btn.textContent = orig;
+            resetTimer = null;
+          }, 1800);
+        });
+      });
+    });
+
+    if (tabBtns.length) {
+      var benchWrap = document.getElementById("bench-recipes");
+      function applyRecipeTab(armyKey) {
+        tabBtns.forEach(function (b) {
+          b.setAttribute("aria-pressed", b.getAttribute("data-recipe-tab") === armyKey ? "true" : "false");
+        });
+        if (!benchWrap) return;
+        benchWrap.querySelectorAll(".recipe-card[data-recipe-army]").forEach(function (card) {
+          var match = armyKey === "all" || card.getAttribute("data-recipe-army") === armyKey;
+          card.hidden = !match;
+        });
+      }
+      var initialTab = "all";
+      tabBtns.forEach(function (b) {
+        if (b.getAttribute("aria-pressed") === "true") initialTab = b.getAttribute("data-recipe-tab");
+        b.addEventListener("click", function () {
+          applyRecipeTab(b.getAttribute("data-recipe-tab"));
+        });
+      });
+      applyRecipeTab(initialTab);
+    }
+
+    syncRecipeState();
+  }
+
+  function initBench() {
+    var data = readJSON("bench-data");
+    var benchEl = document.getElementById("hobby-bench");
+    if (!data || !benchEl || !data.units || !data.units.length) return;
+
+    var audio = createForgeAudio();
+    var soundBtn = document.getElementById("wheel-sound-btn");
+    if (soundBtn) {
+      soundBtn.addEventListener("click", function () {
+        var on = audio.toggle();
+        soundBtn.setAttribute("aria-pressed", on ? "true" : "false");
+        soundBtn.textContent = on ? "🔊 Sound On" : "🔇 Sound Off";
+        if (on) audio.playTick();
+      });
+    }
+
+    // ---- Forge Session Timer & 8-Stage Batch Pipeline ----
+    var unitSelect = document.getElementById("forge-unit-select");
+    var customInput = document.getElementById("forge-custom-min");
+    var ringProg = document.getElementById("forge-ring-progress");
+    var ringWrap = ringProg ? ringProg.closest(".forge-ring-wrap") : null;
+    var timeDisplay = document.getElementById("forge-time-display");
+    var unitLabel = document.getElementById("forge-unit-label");
+    var startBtn = document.getElementById("forge-start-btn");
+    var resetBtn = document.getElementById("forge-reset-btn");
+    var completeBtn = document.getElementById("forge-complete-btn");
+    var pipeList = document.getElementById("forge-pipeline-list");
+    var pipeProg = document.getElementById("forge-pipeline-progress");
+    var streakBadge = document.getElementById("forge-streak-badge");
+    var totalMinsEl = document.getElementById("forge-total-mins");
+    var totalSessionsEl = document.getElementById("forge-total-sessions");
+    var logList = document.getElementById("forge-log-list");
+    var logResetBtn = document.getElementById("forge-log-reset");
+    var presetBtns = [].slice.call(benchEl.querySelectorAll("[data-forge-preset]"));
+
+    var CIRC = 2 * Math.PI * 76;
+    var unitMap = {};
+    data.units.forEach(function (u) { unitMap[u.id] = u; });
+
+    var timer = {
+      durationSec: 30 * 60,
+      remainingSec: 30 * 60,
+      running: false,
+      endAt: 0,
+      intervalId: null
+    };
+
+    var pipelineStore = load("pop-bench-pipeline") || {};
+    var logStore = load("pop-bench-log");
+    if (!Array.isArray(logStore)) logStore = [];
+
+    function currentUnit() {
+      var id = unitSelect ? unitSelect.value : "";
+      return unitMap[id] || data.units[0];
+    }
+
+    function updateRingUI() {
+      if (timeDisplay) timeDisplay.textContent = formatTimer(timer.remainingSec);
+      if (ringProg) {
+        var frac = timer.durationSec > 0 ? Math.max(0, Math.min(1, timer.remainingSec / timer.durationSec)) : 0;
+        ringProg.style.strokeDasharray = CIRC.toFixed(2);
+        ringProg.style.strokeDashoffset = timer.remainingSec <= 0 ? "0" : (CIRC * (1 - frac)).toFixed(2);
+      }
+      if (ringWrap) {
+        ringWrap.classList.toggle("is-running", timer.running);
+        ringWrap.classList.toggle("is-done", timer.remainingSec <= 0);
+      }
+      if (unitLabel) {
+        var u = currentUnit();
+        unitLabel.textContent = u ? u.unit : "Ready to forge";
+      }
+      if (startBtn) {
+        startBtn.textContent = timer.running ? "\u23f8 Pause Session" : (timer.remainingSec < timer.durationSec && timer.remainingSec > 0 ? "\u25b6 Resume Session" : "\u25b6 Start Session");
+      }
+    }
+
+    function stopTimer() {
+      timer.running = false;
+      if (timer.intervalId) {
+        clearInterval(timer.intervalId);
+        timer.intervalId = null;
+      }
+      updateRingUI();
+    }
+
+    function setDurationMinutes(mins) {
+      var raw = typeof mins === "string" ? mins.trim() : mins;
+      var parsed = raw === "" || raw === null || raw === undefined ? NaN : Number(raw);
+      var clamped = isFinite(parsed) ? Math.max(1, Math.min(180, Math.round(parsed))) : 30;
+      stopTimer();
+      timer.durationSec = clamped * 60;
+      timer.remainingSec = clamped * 60;
+      if (customInput) customInput.value = String(clamped);
+      presetBtns.forEach(function (b) {
+        b.setAttribute("aria-pressed", +b.getAttribute("data-forge-preset") === clamped ? "true" : "false");
+      });
+      updateRingUI();
+    }
+
+    function renderLogUI() {
+      var totalMins = 0;
+      logStore.forEach(function (s) { totalMins += (+s.minutes || 0); });
+      var streak = computeStreak(logStore, new Date());
+      if (streakBadge) {
+        streakBadge.textContent = streak > 0
+          ? "🔥 " + streak + "-day streak"
+          : "🔥 Ready to ignite";
+      }
+      if (totalMinsEl) {
+        totalMinsEl.textContent = totalMins >= 60
+          ? Math.floor(totalMins / 60) + "h " + (totalMins % 60) + "m"
+          : totalMins + " min";
+      }
+      if (totalSessionsEl) totalSessionsEl.textContent = String(logStore.length);
+      if (logList) {
+        var recent = logStore.slice(-5).reverse();
+        logList.innerHTML = recent.map(function (s) {
+          return '<li class="forge-log-item"><span><strong>' + esc(s.unit) + "</strong> \u00b7 " + esc(s.army) +
+            '</span><span class="forge-log-meta">' + esc(s.minutes + "m \u00b7 " + niceDate(s.date)) + "</span></li>";
+        }).join("");
+      }
+    }
+
+    function logSession(minutesOverride) {
+      var u = currentUnit();
+      var mins = minutesOverride || Math.max(1, Math.round(timer.durationSec / 60));
+      logStore.push({
+        unitId: u ? u.id : "",
+        unit: u ? u.unit : "Hobby Session",
+        army: u ? u.army : "",
+        minutes: mins,
+        date: isoDate(new Date())
+      });
+      if (logStore.length > 100) logStore = logStore.slice(-100);
+      save("pop-bench-log", logStore);
+      renderLogUI();
+    }
+
+    function startTimer() {
+      if (timer.running) return;
+      if (timer.remainingSec <= 0) timer.remainingSec = timer.durationSec;
+      timer.running = true;
+      timer.endAt = Date.now() + timer.remainingSec * 1000;
+      updateRingUI();
+      timer.intervalId = setInterval(function () {
+        var left = Math.ceil((timer.endAt - Date.now()) / 1000);
+        if (left <= 0) {
+          timer.remainingSec = 0;
+          stopTimer();
+          audio.playChime();
+          logSession(Math.max(1, Math.round(timer.durationSec / 60)));
+          return;
+        }
+        timer.remainingSec = left;
+        updateRingUI();
+      }, 250);
+    }
+
+    function renderPipelineUI() {
+      if (!pipeList) return;
+      var u = currentUnit();
+      var key = u ? u.id : "";
+      var unitChecks = pipelineStore[key] || {};
+      var boxes = [].slice.call(pipeList.querySelectorAll("input[data-pipeline-step]"));
+      var done = 0;
+      boxes.forEach(function (box) {
+        var step = box.getAttribute("data-pipeline-step");
+        var on = !!unitChecks[step];
+        box.checked = on;
+        if (on) done += 1;
+        var li = box.closest(".pipe-item");
+        if (li) li.classList.toggle("is-done", on);
+      });
+      if (pipeProg) pipeProg.textContent = done + " / " + boxes.length + " stages";
+    }
+
+    if (pipeList) {
+      pipeList.addEventListener("change", function (e) {
+        var box = e.target.closest("input[data-pipeline-step]");
+        if (!box) return;
+        var u = currentUnit();
+        if (!u) return;
+        var step = box.getAttribute("data-pipeline-step");
+        pipelineStore[u.id] = pipelineStore[u.id] || {};
+        if (box.checked) pipelineStore[u.id][step] = 1;
+        else delete pipelineStore[u.id][step];
+        save("pop-bench-pipeline", pipelineStore);
+        renderPipelineUI();
+      });
+    }
+
+    if (unitSelect) {
+      unitSelect.addEventListener("change", function () {
+        updateRingUI();
+        renderPipelineUI();
+      });
+    }
+
+    presetBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        setDurationMinutes(+btn.getAttribute("data-forge-preset"));
+      });
+    });
+
+    if (customInput) {
+      customInput.addEventListener("change", function () {
+        setDurationMinutes(customInput.value);
+      });
+    }
+
+    if (startBtn) {
+      startBtn.addEventListener("click", function () {
+        if (timer.running) stopTimer();
+        else startTimer();
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener("click", function () {
+        stopTimer();
+        timer.remainingSec = timer.durationSec;
+        updateRingUI();
+      });
+    }
+
+    if (completeBtn) {
+      completeBtn.addEventListener("click", function () {
+        var elapsedMin = Math.round((timer.durationSec - timer.remainingSec) / 60);
+        var minsToLog = elapsedMin >= 1 ? elapsedMin : Math.max(1, Math.round(timer.durationSec / 60));
+        stopTimer();
+        timer.remainingSec = timer.durationSec;
+        audio.playChime();
+        logSession(minsToLog);
+        updateRingUI();
+      });
+    }
+
+    if (logResetBtn) {
+      var confirmReset = false;
+      var confirmTimer = null;
+      logResetBtn.addEventListener("click", function () {
+        if (!confirmReset) {
+          confirmReset = true;
+          logResetBtn.textContent = "Confirm Reset?";
+          confirmTimer = setTimeout(function () {
+            confirmReset = false;
+            logResetBtn.textContent = "Reset Log";
+          }, 4000);
+          return;
+        }
+        if (confirmTimer) clearTimeout(confirmTimer);
+        confirmReset = false;
+        logResetBtn.textContent = "Reset Log";
+        logStore = [];
+        save("pop-bench-log", logStore);
+        renderLogUI();
+      });
+    }
+
+    function loadUnitIntoForge(unitId, shouldScroll) {
+      if (unitSelect && unitMap[unitId]) {
+        unitSelect.value = unitId;
+        updateRingUI();
+        renderPipelineUI();
+      }
+      if (shouldScroll) {
+        var card = benchEl.querySelector(".forge-card");
+        if (card && typeof card.scrollIntoView === "function") {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
+    }
+    root.__loadBenchUnit = loadUnitIntoForge;
+
+    // ---- Spin the Pile Canvas 2D Prize Wheel ----
+    var canvas = document.getElementById("wheel-canvas");
+    var spinBtn = document.getElementById("wheel-spin-btn");
+    var shuffleBtn = document.getElementById("wheel-shuffle-btn");
+    var poolMeta = document.getElementById("wheel-pool-meta");
+    var resultEl = document.getElementById("wheel-result");
+    var filterBtns = [].slice.call(benchEl.querySelectorAll("[data-wheel-filter]"));
+
+    var wheel = {
+      filter: data.defaultFilter || "all",
+      pool: [],
+      slices: [],
+      angle: 0,
+      spinning: false,
+      pointerDeflect: 0,
+      sparks: [],
+      lastSliceIndex: -1,
+      rafId: null
+    };
+
+    function pickSlices(pool, shuffle) {
+      var copy = pool.slice();
+      if (shuffle) {
+        for (var i = copy.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+      }
+      return copy.slice(0, 12);
+    }
+
+    function stopWheelAnim() {
+      if (wheel.rafId && root.cancelAnimationFrame) root.cancelAnimationFrame(wheel.rafId);
+      wheel.rafId = null;
+      wheel.sparks = [];
+    }
+
+    function syncWheelControls() {
+      if (spinBtn) spinBtn.disabled = wheel.spinning || wheel.slices.length === 0;
+      if (shuffleBtn) shuffleBtn.disabled = wheel.spinning || wheel.pool.length <= 1;
+      filterBtns.forEach(function (b) { b.disabled = wheel.spinning; });
+    }
+
+    function setWheelFilter(key, shuffle) {
+      stopWheelAnim();
+      wheel.filter = key;
+      wheel.pool = filterWheelUnits(data.units, key);
+      wheel.slices = pickSlices(wheel.pool, !!shuffle);
+      filterBtns.forEach(function (b) {
+        b.setAttribute("aria-pressed", b.getAttribute("data-wheel-filter") === key ? "true" : "false");
+      });
+      if (poolMeta) {
+        if (!wheel.pool.length) {
+          poolMeta.textContent = "No unfinished units match this filter.";
+        } else if (wheel.pool.length > wheel.slices.length) {
+          poolMeta.textContent = "Showing " + wheel.slices.length + " of " + wheel.pool.length + " units \u00b7 tap Shuffle Slices for a fresh set";
+        } else {
+          poolMeta.textContent = wheel.slices.length + " " + plural(wheel.slices.length, "unit") + " loaded on the wheel";
+        }
+      }
+      syncWheelControls();
+      drawWheel();
+    }
+
+    function currentSliceIndex() {
+      var n = wheel.slices.length;
+      if (!n) return -1;
+      var step = (Math.PI * 2) / n;
+      // Top pointer is at -PI/2 (270 deg).
+      var norm = ((-Math.PI / 2 - wheel.angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      return Math.floor(norm / step) % n;
+    }
+
+    function drawWheel() {
+      if (!canvas || !canvas.getContext) return;
+      var ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      var dpr = root.devicePixelRatio || 1;
+      var size = 340;
+      var canvasPx = Math.round(size * dpr);
+      if (canvas.width !== canvasPx || canvas.height !== canvasPx) {
+        canvas.width = canvasPx;
+        canvas.height = canvasPx;
+      }
+      ctx.save();
+      ctx.scale(canvasPx / size, canvasPx / size);
+      ctx.clearRect(0, 0, size, size);
+
+      var cx = size / 2;
+      var cy = size / 2 + 6;
+      var r = 144;
+
+      // Outer forge glow & brass rim
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 9, 0, Math.PI * 2);
+      ctx.fillStyle = "#181410";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#cfa65a";
+      ctx.stroke();
+
+      var n = wheel.slices.length;
+      if (!n) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = "#1a1e24";
+        ctx.fill();
+        ctx.fillStyle = "#b9b3a7";
+        ctx.font = "600 14px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("No units in this filter", cx, cy);
+        ctx.restore();
+        return;
+      }
+
+      var step = (Math.PI * 2) / n;
+      for (var i = 0; i < n; i++) {
+        var a0 = wheel.angle + i * step;
+        var a1 = a0 + step;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, a0, a1);
+        ctx.closePath();
+        ctx.fillStyle = WHEEL_PALETTE[i % WHEEL_PALETTE.length];
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "rgba(241, 236, 227, 0.22)";
+        ctx.stroke();
+
+        // Slice label
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(a0 + step / 2);
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#f7f1e6";
+        ctx.font = n <= 6 ? "600 12px system-ui, sans-serif" : "600 10.5px system-ui, sans-serif";
+        var maxLabelW = r - 44;
+        var lbl = wheel.slices[i].unit;
+        if (ctx.measureText(lbl).width > maxLabelW) {
+          while (lbl.length > 1 && ctx.measureText(lbl + "\u2026").width > maxLabelW) {
+            lbl = lbl.slice(0, -1);
+          }
+          lbl = lbl + "\u2026";
+        }
+        ctx.fillText(lbl, r - 14, 0, maxLabelW);
+        ctx.restore();
+
+        // Brass peg on rim
+        var px = cx + Math.cos(a0) * (r + 3);
+        var py = cy + Math.sin(a0) * (r + 3);
+        ctx.beginPath();
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
+        ctx.fillStyle = "#f0cb7e";
+        ctx.fill();
+      }
+
+      // Center forge hub
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fillStyle = "#141210";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#e09643";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#f0cb7e";
+      ctx.fill();
+
+      // Top brass pointer with slight peg deflection
+      ctx.save();
+      ctx.translate(cx, cy - r - 12);
+      ctx.rotate(wheel.pointerDeflect);
+      ctx.beginPath();
+      ctx.moveTo(0, 24);
+      ctx.lineTo(-10, -4);
+      ctx.lineTo(10, -4);
+      ctx.closePath();
+      ctx.fillStyle = "#f0cb7e";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#3a220c";
+      ctx.stroke();
+      ctx.restore();
+
+      // Celebratory ember sparks
+      for (var k = 0; k < wheel.sparks.length; k++) {
+        var sp = wheel.sparks[k];
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(" + sp.rgb + "," + Math.max(0, sp.alpha).toFixed(2) + ")";
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function spawnSparks() {
+      wheel.sparks = [];
+      var colors = ["245,168,86", "255,217,102", "224,104,47", "241,236,227"];
+      for (var i = 0; i < 28; i++) {
+        var ang = Math.random() * Math.PI * 2;
+        var spd = 1.6 + Math.random() * 4.2;
+        wheel.sparks.push({
+          x: 170,
+          y: 36,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.2,
+          size: 1.8 + Math.random() * 2.6,
+          alpha: 1,
+          rgb: colors[i % colors.length]
+        });
+      }
+      function animateSparks() {
+        var alive = false;
+        wheel.sparks.forEach(function (sp) {
+          sp.x += sp.vx;
+          sp.y += sp.vy;
+          sp.vy += 0.12;
+          sp.alpha -= 0.025;
+          if (sp.alpha > 0) alive = true;
+        });
+        drawWheel();
+        if (alive) {
+          wheel.rafId = root.requestAnimationFrame(animateSparks);
+        } else {
+          wheel.sparks = [];
+          drawWheel();
+        }
+      }
+      if (typeof root.requestAnimationFrame === "function") {
+        wheel.rafId = root.requestAnimationFrame(animateSparks);
+      }
+    }
+
+    function showWheelWinner(u) {
+      if (!resultEl || !u) return;
+      resultEl.classList.add("has-pick");
+      resultEl.innerHTML =
+        '<div class="wheel-pick-top"><div>' +
+        '<div class="wheel-pick-army">' + esc(u.army + " \u00b7 " + u.system + (u.spearhead ? " \u00b7 " + u.spearhead : "")) + "</div>" +
+        '<h4 class="wheel-pick-unit">' + esc(u.unit) + "</h4></div>" +
+        '<span class="pick-step" style="--c:' + (STEP_COLOR[u.step] || "var(--accent)") + '">' + esc(u.step) + "</span></div>" +
+        '<div class="wheel-pick-meta">' +
+        "<span><b>" + u.models + "</b> " + plural(u.models, "model") + "</span>" +
+        '<span class="state-pill" style="--c:' + ((data.states && data.states[u.state]) || "var(--accent)") + '">' + esc(u.state) + "</span>" +
+        "<span>\u2248 " + duration(u.stepMin) + " next step</span></div>" +
+        '<button type="button" class="bench-primary-btn" data-bench-load-unit="' + esc(u.id) + '">Start Painting This Unit \u2192</button>';
+    }
+
+    function spinWheel() {
+      if (wheel.spinning || !wheel.slices.length) return;
+      stopWheelAnim();
+      wheel.spinning = true;
+      syncWheelControls();
+      var reduceMotion = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var startAngle = wheel.angle;
+      var extraSpins = 4 + Math.floor(Math.random() * 3);
+      var targetDelta = extraSpins * Math.PI * 2 + Math.random() * Math.PI * 2;
+      var totalDur = reduceMotion ? 10 : 3400;
+      var startTime = Date.now();
+      wheel.lastSliceIndex = currentSliceIndex();
+
+      function finishSpin() {
+        wheel.angle = startAngle + targetDelta;
+        wheel.pointerDeflect = 0;
+        wheel.spinning = false;
+        syncWheelControls();
+        var idx = currentSliceIndex();
+        var winner = wheel.slices[idx];
+        audio.playWin();
+        drawWheel();
+        if (!reduceMotion) spawnSparks();
+        showWheelWinner(winner);
+      }
+
+      if (reduceMotion || typeof root.requestAnimationFrame !== "function") {
+        finishSpin();
+        return;
+      }
+
+      function frame() {
+        var elapsed = Date.now() - startTime;
+        var t = Math.min(1, elapsed / totalDur);
+        // Smooth quintic ease-out deceleration
+        var ease = 1 - Math.pow(1 - t, 5);
+        wheel.angle = startAngle + targetDelta * ease;
+        var idx = currentSliceIndex();
+        if (idx !== wheel.lastSliceIndex) {
+          wheel.lastSliceIndex = idx;
+          wheel.pointerDeflect = -0.24;
+          audio.playTick();
+        } else {
+          wheel.pointerDeflect *= 0.82;
+        }
+        drawWheel();
+        if (t < 1) {
+          wheel.rafId = root.requestAnimationFrame(frame);
+        } else {
+          finishSpin();
+        }
+      }
+      wheel.rafId = root.requestAnimationFrame(frame);
+    }
+
+    filterBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (wheel.spinning) return;
+        setWheelFilter(btn.getAttribute("data-wheel-filter"), false);
+      });
+    });
+
+    if (spinBtn) spinBtn.addEventListener("click", spinWheel);
+    if (shuffleBtn) {
+      shuffleBtn.addEventListener("click", function () {
+        if (wheel.spinning) return;
+        setWheelFilter(wheel.filter, true);
+      });
+    }
+
+    if (resultEl) {
+      resultEl.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-bench-load-unit]");
+        if (btn) loadUnitIntoForge(btn.getAttribute("data-bench-load-unit"), true);
+      });
+    }
+
+    // Initial render
+    setWheelFilter(wheel.filter, false);
+    updateRingUI();
+    renderPipelineUI();
+    renderLogUI();
+  }
+
   var api = {
     parseDate: parseDate,
     daysUntil: daysUntil,
@@ -3036,7 +5197,10 @@ HOBBY_JS = r"""/* Pile of Potential: Tonight's Hobby Picker, build plan countdow
     planContext: planContext,
     scoreUnit: scoreUnit,
     rank: rank,
-    sessionPlan: sessionPlan
+    sessionPlan: sessionPlan,
+    filterWheelUnits: filterWheelUnits,
+    formatTimer: formatTimer,
+    computeStreak: computeStreak
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.PileOfPotential = api;
@@ -3046,6 +5210,8 @@ HOBBY_JS = r"""/* Pile of Potential: Tonight's Hobby Picker, build plan countdow
     initPlan();
     initPrioCountdowns();
     initTimeline();
+    initRecipes();
+    initBench();
   }
 })(typeof window !== "undefined" ? window : this);
 """

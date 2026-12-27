@@ -284,12 +284,79 @@ class GeneratedSiteTests(unittest.TestCase):
     def test_no_generation_date_in_pages(self):
         # Pages only change when the CSVs do; the browser works out today's countdown.
         today = datetime.date.today().isoformat()
+        _, armies, problems = S.load()
+        prios = S.load_priorities(armies, problems)
+        plan_dates = {
+            d.isoformat()
+            for p in prios if p["plan"]
+            for w, end in S.plan_week_rows(p["plan"])
+            for d in (w["date"], end)
+        }
         csv_text = (HERE / "priorities.csv").read_text(encoding="utf-8") + "".join(
             p.read_text(encoding="utf-8") for p in (HERE / "plans").glob("*.csv")
         )
-        if today not in csv_text:
+        if today not in csv_text and today not in plan_dates:
             for text in self.pages.values():
                 self.assertNotIn(today, text)
+
+    def test_zero_external_cdn_or_remote_fonts(self):
+        for name, text in self.pages.items():
+            with self.subTest(page=name):
+                self.assertNotIn("fonts.googleapis.com", text)
+                self.assertNotIn("fonts.gstatic.com", text)
+                self.assertIsNone(re.search(r'<(?:link|script)\b[^>]+(?:href|src)="https?://', text, re.I))
+        for css_name in ("style.css", "hobby.css"):
+            css_text = (self.docs / "assets" / css_name).read_text(encoding="utf-8")
+            with self.subTest(css=css_name):
+                self.assertNotIn("fonts.googleapis.com", css_text)
+                self.assertIsNone(re.search(r'@import\s+url\(["\']?https?://', css_text, re.I))
+
+    def test_hobby_bench_embedded_on_home_and_plan_pages(self):
+        for page_name, expected_filter in (("index.html", "all"), ("plan-magmic-fyrd.html", "fyrd")):
+            with self.subTest(page=page_name):
+                html_text = self.pages[page_name]
+                self.assertIn('id="hobby-bench"', html_text)
+                self.assertIn('id="wheel-canvas"', html_text)
+                self.assertIn('id="forge-unit-select"', html_text)
+                self.assertIn('id="forge-pipeline-list"', html_text)
+                self.assertIn('id="bench-recipes"', html_text)
+                bdata = json_block(html_text, "bench-data")
+                self.assertEqual(bdata["defaultFilter"], expected_filter)
+                self.assertEqual(len(bdata["stages"]), 8)
+                self.assertEqual([p["minutes"] for p in bdata["presets"]], [15, 30, 45, 60])
+                self.assertGreaterEqual(len(bdata["recipes"]), 9)
+                self.assertGreater(len(bdata["units"]), 0)
+
+    def test_paint_recipe_cards_and_army_surfacing(self):
+        index = self.pages["index.html"]
+        self.assertIn("Fyreslayer Flesh", index)
+        self.assertIn("Volcanic Magma Runes", index)
+        self.assertIn("Burnished Gold &amp; Brass", index)
+        self.assertIn("Ash &amp; Lava Base", index)
+        self.assertIn("Caliban Green Armor", index)
+        self.assertIn("Bone Deathwing", index)
+        self.assertIn("Crimson Robes", index)
+        self.assertIn("Black &amp; Gold Trim", index)
+        self.assertIn("Warp Glow", index)
+        self.assertIn('data-copy-recipe="', index)
+        # Matching recipes automatically surfaced on realm pages and plan page
+        aos_page = self.pages["aos.html"]
+        self.assertIn("Fyreslayer Flesh", aos_page)
+        self.assertNotIn("Caliban Green Armor", aos_page)
+        page_40k = self.pages["40k.html"]
+        self.assertIn("Caliban Green Armor", page_40k)
+        self.assertIn("Black &amp; Gold Trim", page_40k)
+        self.assertNotIn("Fyreslayer Flesh", page_40k)
+        plan_page = self.pages["plan-magmic-fyrd.html"]
+        self.assertIn('data-recipe-army="aos-fyreslayers" data-recipe-id="fyreslayers-flesh" open', plan_page)
+
+    def test_safari_15_6_js_safety(self):
+        for js_name in ("app.js", "hobby.js"):
+            js_text = (self.docs / "assets" / js_name).read_text(encoding="utf-8")
+            with self.subTest(js=js_name):
+                self.assertNotIn("roundRect(", js_text)
+                self.assertNotIn(".toSorted(", js_text)
+                self.assertNotIn("Object.groupBy(", js_text)
 
 
 # ---------------------------------------------------------------- git history
@@ -475,6 +542,47 @@ class HobbyJsTests(unittest.TestCase):
     def test_syntax(self):
         r = subprocess.run(["node", "--check", "hobby.js"], cwd=self.dir, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
+        r2 = subprocess.run(["node", "--check", str(HERE / "docs" / "assets" / "app.js")], capture_output=True, text=True)
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+
+    def test_hobby_bench_helpers(self):
+        out = self.node(
+            'const a=require("./hobby.js"),d=require("./data.json");'
+            'const fyrd=a.filterWheelUnits(d.units,"fyrd");'
+            'const quick=a.filterWheelUnits(d.units,"quick");'
+            'const ready=a.filterWheelUnits(d.units,"ready");'
+            'const streak=a.computeStreak([{date:"2026-12-22"},{date:"2026-12-23"},{date:"2026-12-24"}],new Date(2026,11,24,18));'
+            'const broken=a.computeStreak([{date:"2026-12-20"}],new Date(2026,11,24,18));'
+            'console.log(JSON.stringify({'
+            'fyrdLen:fyrd.length,quickOk:quick.every(u=>u.models<=3),'
+            'readyOk:ready.every(u=>u.state==="Built"||u.state==="Primed"),'
+            'fmt:[a.formatTimer(1800),a.formatTimer(65),a.formatTimer(0)],'
+            'streak:streak,broken:broken}))'
+        )
+        self.assertEqual(out["fyrdLen"], 4)
+        self.assertTrue(out["quickOk"])
+        self.assertTrue(out["readyOk"])
+        self.assertEqual(out["fmt"], ["30:00", "01:05", "00:00"])
+        self.assertEqual(out["streak"], 3)
+        self.assertEqual(out["broken"], 0)
+
+    def test_compute_streak_across_dst_spring_forward(self):
+        env = dict(os.environ, TZ="America/Chicago")
+        script = (
+            'const a=require("./hobby.js");'
+            'const three=a.computeStreak('
+            '[{date:"2027-03-13"},{date:"2027-03-14"},{date:"2027-03-15"}],'
+            'new Date(2027,2,15,18));'
+            'const yesterdayOnly=a.computeStreak('
+            '[{date:"2027-03-14"}],'
+            'new Date(2027,2,15,18));'
+            'console.log(JSON.stringify({three:three,yesterdayOnly:yesterdayOnly}));'
+        )
+        r = subprocess.run(["node", "-e", script], cwd=self.dir, capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertEqual(out["three"], 3)
+        self.assertEqual(out["yesterdayOnly"], 1)
 
     def test_tonights_smart_pick_follows_the_plan(self):
         out = self.node(
