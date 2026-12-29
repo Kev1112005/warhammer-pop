@@ -1,0 +1,700 @@
+/* Pile of Potential: Portable Sync Modal, Incoming Sync Banner, and @media print Workbench Sheets.
+   Source: src/css/05-sync-print.css (bundled into docs/assets/hobby.css by summarize.py). */
+
+/* ---------- Footer Sync Trigger & Print Button ---------- */
+
+.sync-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+}
+
+.print-bench-btn {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+}
+
+/* ---------- Incoming #pop-sync Banner ---------- */
+
+.sync-import-banner {
+  position: relative;
+  z-index: 90;
+  border-bottom: 1px solid var(--accent-mid);
+  background:
+    radial-gradient(ellipse 60% 140% at 0% 50%, var(--accent-soft), transparent 60%),
+    linear-gradient(165deg, rgba(34, 28, 19, 0.98), rgba(15, 18, 22, 0.98));
+  box-shadow: var(--shadow-soft);
+}
+
+.sync-import-banner[hidden] {
+  display: none;
+}
+
+.sync-banner-inner {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+
+.sync-banner-copy {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.sync-banner-kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.sync-banner-summary {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.sync-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-banner-btn {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 13px;
+  font-size: 0.82rem;
+}
+
+/* ---------- Sync & Backup Modal ---------- */
+
+body.sync-modal-open {
+  overflow: hidden;
+}
+
+.sync-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.sync-modal[hidden] {
+  display: none;
+}
+
+.sync-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 9, 12, 0.8);
+  backdrop-filter: blur(4px);
+}
+
+.sync-modal-dialog {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--accent-mid);
+  background:
+    radial-gradient(ellipse 75% 85% at 0% 0%, var(--accent-soft), transparent 58%),
+    linear-gradient(165deg, rgba(30, 26, 20, 0.99), rgba(14, 16, 20, 0.99) 62%);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+
+.sync-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sync-modal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.sync-close-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.sync-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.sync-section:first-of-type {
+  margin-top: 14px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sync-section-title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+
+.sync-help {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.sync-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.sync-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(11, 13, 17, 0.74);
+}
+
+.sync-stat-label {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.sync-stat-val {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.sync-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-import-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sync-field-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.sync-textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: rgba(10, 12, 16, 0.88);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.sync-textarea:focus {
+  outline: 2px solid var(--accent-mid);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.sync-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sync-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sync-file-label {
+  height: 32px;
+  font-size: 0.78rem;
+}
+
+.sync-file-name {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.sync-mode-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sync-mode-fieldset legend {
+  margin-bottom: 6px;
+}
+
+.sync-radio-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(12, 14, 18, 0.68);
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.sync-radio-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.sync-radio-pill input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.sync-radio-pill strong {
+  color: var(--ink);
+}
+
+.sync-status {
+  margin: 8px 0 0;
+  min-height: 1.2em;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.sync-status:empty {
+  margin-top: 0;
+  min-height: 0;
+}
+
+.sync-status.is-ok {
+  color: #8ee0b0;
+}
+
+.sync-status.is-err {
+  color: #f0a29e;
+}
+
+.sync-reload-btn {
+  padding: 2px 6px;
+  font-size: 0.78rem;
+  text-decoration: underline;
+}
+
+.sync-pwa-status {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.plan-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 20px;
+}
+
+.footer-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+@media (max-width: 600px) {
+  .sync-modal {
+    padding: 10px;
+  }
+
+  .sync-modal-dialog {
+    padding: 16px 14px;
+  }
+
+  .sync-banner-inner {
+    padding: 10px 14px;
+  }
+}
+
+/* ---------- @media print Workbench Sheets ---------- */
+
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  /* Hide interactive chrome that wastes ink */
+  .site-nav,
+  .hero-bg,
+  .hero-scrim,
+  .filter-shell,
+  .picker-panel,
+  .wheel-card,
+  .forge-card,
+  .realm-grid,
+  .site-footer,
+  #stage-bar,
+  #stage-drawer,
+  #sync-modal,
+  #sync-import-banner,
+  .print-bench-btn,
+  .cal-ics-btn,
+  .plan-actions-bar,
+  .rc-copy-btn,
+  .toggle-btn,
+  .link-btn,
+  .bench-head-actions,
+  .recipe-caret,
+  .collapse-caret,
+  .bench-recipes .chip-row,
+  .timeline-panel .segmented {
+    display: none !important;
+  }
+
+  /* Crisp light-mode paper styling */
+  html,
+  body,
+  body.theme-home,
+  body.theme-40k,
+  body.theme-aos,
+  body.theme-kill-team,
+  body.theme-warcry {
+    background: #fff !important;
+    background-image: none !important;
+    color: #111 !important;
+    font-size: 10pt;
+    line-height: 1.4;
+    -webkit-font-smoothing: auto;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  a {
+    color: #111 !important;
+    text-decoration: none;
+  }
+
+  main,
+  .hero-inner {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .hero {
+    background: #fff !important;
+    border-bottom: 1.5px solid #222 !important;
+    padding: 0 0 10pt !important;
+    margin-bottom: 12pt !important;
+  }
+
+  .hero-eyebrow,
+  .picker-kicker,
+  .bench-card-kicker,
+  .cd-label,
+  .recipe-army-tag,
+  .army-recipes-kicker {
+    color: #444 !important;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .hero-title,
+  .army-name,
+  .recipe-title,
+  .cd-num,
+  .kpi-num,
+  .plan-list strong {
+    color: #111 !important;
+  }
+
+  .hero-tagline,
+  .army-subtitle,
+  .army-notes,
+  .plan-intro,
+  .plan-list,
+  .recipe-summary-text,
+  .rc-paint,
+  .rc-note,
+  .rc-hex,
+  .rc-progress,
+  .cd-date,
+  .cd-unit,
+  .cd-clock,
+  .cd-sub,
+  .cd-foot,
+  .section-meta {
+    color: #333 !important;
+  }
+
+  /* Flatten dark cards into clean bordered paper panels */
+  .hero-progress-box,
+  .kpi-card,
+  .priority-card,
+  .countdown-panel,
+  .cd-tile,
+  .bench-panel,
+  .bench-card,
+  .army-section,
+  .army-recipes,
+  .recipe-card,
+  .rc-step-label,
+  .timeline-panel,
+  .burndown-panel,
+  .rack-panel,
+  .system-divider,
+  .prio-countdown {
+    background: #fff !important;
+    background-image: none !important;
+    border: 1px solid #ccc !important;
+    color: #111 !important;
+  }
+
+  .bench-panel {
+    margin: 0 0 12pt !important;
+    padding: 10pt !important;
+  }
+
+  .bench-recipes {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    border-top: 0 !important;
+  }
+
+  .bench-grid {
+    display: block !important;
+  }
+
+  /* Preserve accurate paint & status colors when printing */
+  .rc-swatch,
+  .rc-mini-swatch,
+  .state-pill,
+  .state-pill::before,
+  .bar,
+  .bar i,
+  .rack-swatch,
+  .mini-pill i,
+  .tick-box,
+  .rc-check-box {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  .rc-swatch,
+  .rc-mini-swatch,
+  .rack-swatch {
+    border: 1px solid #555 !important;
+  }
+
+  .bar {
+    background: #e6e6e6 !important;
+    border: 1px solid #bbb !important;
+  }
+
+  .state-pill {
+    border: 1px solid #aaa !important;
+    color: #111 !important;
+    background: #f6f6f6 !important;
+  }
+
+  .rc-stage {
+    background: #eee !important;
+    color: #111 !important;
+    border: 1px solid #ccc !important;
+  }
+
+  /* Clean checkboxes for week-by-week plan & recipe bench sheets */
+  .tick {
+    width: 18pt;
+    height: 18pt;
+  }
+
+  .tick-box,
+  .rc-check-box {
+    background: #fff !important;
+    border: 1.5px solid #333 !important;
+  }
+
+  .tick-box::after,
+  .rc-check-box::after {
+    border-color: #111 !important;
+  }
+
+  .tick input:checked + .tick-box,
+  .rc-step-label input:checked + .rc-check-box {
+    background: #dff2e7 !important;
+    border-color: #1f6b41 !important;
+  }
+
+  .plan-table tr.is-past td {
+    opacity: 0.72 !important;
+  }
+
+  .plan-table tr.is-current td {
+    background: #f6f1e4 !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  .plan-table tr.is-current .week-cell {
+    border-left: 3px solid #8a6922 !important;
+  }
+
+  .plan-table tr.is-ticked td:nth-child(3),
+  .checkpoint-list li.is-ticked .cp-text {
+    text-decoration: line-through;
+    text-decoration-color: #666 !important;
+    opacity: 0.72 !important;
+  }
+
+  .plan-table .done-cell {
+    color: #1f6b41 !important;
+  }
+
+  /* Compact, readable tables */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 9.5pt !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  th {
+    background: #f3f3f3 !important;
+    color: #111 !important;
+    border-bottom: 1.5px solid #666 !important;
+    padding: 4pt 6pt !important;
+    font-size: 8.5pt !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  td {
+    border-bottom: 1px solid #ccc !important;
+    padding: 4pt 6pt !important;
+    color: #111 !important;
+    background: transparent !important;
+  }
+
+  .table-wrap {
+    overflow: visible !important;
+  }
+
+  /* Recipe cards layout for print */
+  .recipe-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8pt !important;
+  }
+
+  .recipe-summary {
+    padding: 6pt 8pt !important;
+  }
+
+  .recipe-body {
+    padding: 0 8pt 8pt !important;
+    border-top: 1px solid #ccc !important;
+  }
+
+  .rc-step-label {
+    padding: 4pt 6pt !important;
+  }
+
+  /* Clean page breaks */
+  h1,
+  h2,
+  h3,
+  .section-heading,
+  .system-divider,
+  .army-header {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .recipe-card,
+  tr,
+  .plan-list li,
+  .burndown-panel,
+  .rack-panel,
+  .cd-tile,
+  .priority-card,
+  .rc-step {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

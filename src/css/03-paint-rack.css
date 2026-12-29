@@ -1,0 +1,417 @@
+/* Pile of Potential: Paint Rack Checklist, Shopping List & Recipe Brand Badge.
+   Source: src/css/03-paint-rack.css (bundled into docs/assets/hobby.css by summarize.py). */
+
+/* ---------- Subtle brand badge inside recipe steps ---------- */
+
+.rc-brand {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-secondary);
+}
+
+/* ---------- Paint Rack & Shopping List Panel ---------- */
+
+.rack-panel {
+  position: relative;
+  margin: 22px 0 28px;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--accent-mid);
+  background:
+    radial-gradient(ellipse 68% 110% at 100% 0%, var(--accent-soft), transparent 64%),
+    linear-gradient(162deg, rgba(32, 26, 19, 0.94), rgba(14, 17, 21, 0.97) 60%);
+  box-shadow: var(--shadow-soft);
+}
+
+.bench-panel .rack-panel {
+  margin: 20px 0 0;
+  padding: 18px;
+  border-radius: var(--radius-md);
+  border-color: var(--border-strong);
+  background: rgba(12, 14, 18, 0.78);
+  box-shadow: none;
+}
+
+.rack-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.rack-head-left {
+  min-width: 0;
+}
+
+.rack-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.rack-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.81rem;
+  color: var(--ink-muted);
+}
+
+.rack-head-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rack-summary {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rack-stat-owned {
+  color: #8ee0b0;
+  font-weight: 700;
+}
+
+.rack-stat-missing {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.rack-progress-bar {
+  width: 170px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.rack-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #3ea56d, #7ad39f);
+  transition: width 240ms var(--ease);
+}
+
+/* ---------- Toolbar (Filter Chips + Copy Buttons) ---------- */
+
+.rack-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.rack-filters {
+  gap: 6px;
+}
+
+.rack-filters .chip {
+  padding: 5px 11px;
+  font-size: 0.77rem;
+  min-height: 30px;
+}
+
+.rack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rack-copy-btn {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 0.76rem;
+}
+
+/* ---------- Paint Pot Pill Grid (2-col desktop, 1-col mobile) ---------- */
+
+.rack-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.rack-item {
+  margin: 0;
+}
+
+.rack-label {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  height: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  cursor: pointer;
+  transition: border-color 150ms var(--ease), background-color 150ms var(--ease), opacity 150ms var(--ease);
+}
+
+.rack-label:hover {
+  border-color: var(--accent-mid);
+  background: var(--surface-hover);
+}
+
+.rack-label input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.rack-check-box {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.rack-check-box::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  border: solid #08180f;
+  border-width: 0 2px 2px 0;
+  transform: translate(0, -1px) rotate(45deg);
+  opacity: 0;
+  transition: opacity 130ms var(--ease);
+}
+
+.rack-label input:checked + .rack-check-box {
+  background: var(--state-painted);
+  border-color: var(--state-painted);
+}
+
+.rack-label input:checked + .rack-check-box::after {
+  opacity: 1;
+}
+
+.rack-label input:focus-visible + .rack-check-box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.rack-swatch {
+  margin-top: 1px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--sw);
+  border: 1.5px solid rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25), 0 1px 4px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+}
+
+.rack-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rack-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rack-paint-name {
+  font-size: 0.87rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.rack-brand {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-secondary);
+}
+
+.rack-hex {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.rack-owned-badge {
+  display: none;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(62, 165, 109, 0.18);
+  border: 1px solid rgba(62, 165, 109, 0.45);
+  color: #8ee0b0;
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.rack-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.rack-stages {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rack-stage {
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--accent);
+}
+
+.rack-stage-shade {
+  color: #d6a46c;
+}
+
+.rack-stage-contrast {
+  color: #9dc9f2;
+}
+
+.rack-stage-highlight {
+  color: #f0cf84;
+}
+
+.rack-stage-technical {
+  color: #8ee0b0;
+}
+
+.rack-use-count {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-mid);
+  color: var(--accent);
+}
+
+.rack-recipes {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 140px;
+}
+
+/* ---------- Owned State (Sage-green badge & dimmed check styling) ---------- */
+
+.rack-item.is-owned .rack-label {
+  border-color: rgba(62, 165, 109, 0.36);
+  background: rgba(62, 165, 109, 0.08);
+}
+
+.rack-item.is-owned .rack-owned-badge {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rack-item.is-owned .rack-paint-name {
+  text-decoration: line-through;
+  text-decoration-color: rgba(142, 224, 176, 0.55);
+  opacity: 0.7;
+}
+
+.rack-item.is-owned .rack-swatch,
+.rack-item.is-owned .rack-item-meta {
+  opacity: 0.72;
+}
+
+/* ---------- Empty State ---------- */
+
+.rack-empty {
+  margin: 4px 0 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(62, 165, 109, 0.35);
+  background: rgba(62, 165, 109, 0.09);
+  color: #8ee0b0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 720px) {
+  .rack-panel {
+    padding: 16px 14px;
+  }
+
+  .rack-head-right {
+    align-items: flex-start;
+  }
+
+  .rack-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rack-progress-fill,
+  .rack-label,
+  .rack-check-box,
+  .rack-check-box::after {
+    transition: none;
+  }
+}

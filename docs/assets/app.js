@@ -64,7 +64,7 @@
 
   function readHash() {
     var raw = location.hash ? location.hash.slice(1) : "";
-    if (!raw) return;
+    if (!raw || raw.indexOf("pop-sync=") === 0) return;
     // Support plain anchor like #aos-fyreslayers as well as key=val params
     if (raw.indexOf("=") === -1) {
       var target = document.getElementById(raw);
@@ -85,6 +85,7 @@
   }
 
   function writeHash() {
+    if (location.hash && location.hash.indexOf("#pop-sync=") === 0) return;
     var p = new URLSearchParams();
     if (st.sys !== "all") p.set("sys", st.sys);
     if (st.army !== "all") p.set("army", st.army);

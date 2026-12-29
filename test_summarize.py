@@ -110,7 +110,13 @@ V3 = V2 + "AoS,Daughters of Khaine,Spearhead,Heartflayer Troupe,Witch Aelves,10,
 def copy_project(dest: Path):
     for name in ("summarize.py", "armies.csv", "inventory.csv", "priorities.csv", "README.md"):
         shutil.copy2(HERE / name, dest / name)
+    if (HERE / "recipes.csv").exists():
+        shutil.copy2(HERE / "recipes.csv", dest / "recipes.csv")
     shutil.copytree(HERE / "plans", dest / "plans")
+    if (HERE / "pop").exists():
+        shutil.copytree(HERE / "pop", dest / "pop")
+    if (HERE / "src").exists():
+        shutil.copytree(HERE / "src", dest / "src")
     (dest / "docs").mkdir()
     shutil.copytree(HERE / "docs" / "assets", dest / "docs" / "assets",
                     ignore=shutil.ignore_patterns("hobby.css", "hobby.js"))
@@ -312,7 +318,10 @@ class GeneratedSiteTests(unittest.TestCase):
                 self.assertIsNone(re.search(r'@import\s+url\(["\']?https?://', css_text, re.I))
 
     def test_hobby_bench_embedded_on_home_and_plan_pages(self):
-        for page_name, expected_filter in (("index.html", "all"), ("plan-magmic-fyrd.html", "fyrd")):
+        for page_name, expected_filter, expects_ref in (
+            ("index.html", "all", True),
+            ("plan-magmic-fyrd.html", "plan:magmic-fyrd", False),
+        ):
             with self.subTest(page=page_name):
                 html_text = self.pages[page_name]
                 self.assertIn('id="hobby-bench"', html_text)
@@ -325,7 +334,11 @@ class GeneratedSiteTests(unittest.TestCase):
                 self.assertEqual(len(bdata["stages"]), 8)
                 self.assertEqual([p["minutes"] for p in bdata["presets"]], [15, 30, 45, 60])
                 self.assertGreaterEqual(len(bdata["recipes"]), 9)
-                self.assertGreater(len(bdata["units"]), 0)
+                if expects_ref:
+                    self.assertEqual(bdata.get("unitsRef"), "hobby-data")
+                    self.assertNotIn("units", bdata)
+                else:
+                    self.assertGreater(len(bdata["units"]), 0)
 
     def test_paint_recipe_cards_and_army_surfacing(self):
         index = self.pages["index.html"]
@@ -351,12 +364,95 @@ class GeneratedSiteTests(unittest.TestCase):
         self.assertIn('data-recipe-army="aos-fyreslayers" data-recipe-id="fyreslayers-flesh" open', plan_page)
 
     def test_safari_15_6_js_safety(self):
-        for js_name in ("app.js", "hobby.js"):
-            js_text = (self.docs / "assets" / js_name).read_text(encoding="utf-8")
-            with self.subTest(js=js_name):
+        js_paths = [self.docs / "assets" / "app.js", self.docs / "assets" / "hobby.js", self.docs / "sw.js"]
+        if (HERE / "src" / "js").exists():
+            js_paths.extend(sorted((HERE / "src" / "js").glob("*.js")))
+        for js_path in js_paths:
+            js_text = js_path.read_text(encoding="utf-8")
+            with self.subTest(js=js_path.name):
                 self.assertNotIn("roundRect(", js_text)
                 self.assertNotIn(".toSorted(", js_text)
                 self.assertNotIn("Object.groupBy(", js_text)
+
+    def test_integrated_new_features_in_generated_site(self):
+        # ICS calendar feed + PWA manifest + icon + service worker generated
+        ics_path = self.docs / "plan-magmic-fyrd.ics"
+        self.assertTrue(ics_path.exists())
+        ics_text = ics_path.read_text(encoding="utf-8")
+        self.assertIn("BEGIN:VCALENDAR", ics_text)
+        self.assertIn("DTSTART;VALUE=DATE:20270407", ics_text)
+
+        manifest_path = self.docs / "manifest.webmanifest"
+        self.assertTrue(manifest_path.exists())
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertTrue((self.docs / "assets" / "icon.svg").exists())
+
+        sw_path = self.docs / "sw.js"
+        self.assertTrue(sw_path.exists())
+        sw_text = sw_path.read_text(encoding="utf-8")
+        self.assertIn("./plan-magmic-fyrd.ics", sw_text)
+        self.assertIn("./manifest.webmanifest", sw_text)
+        self.assertIn("./assets/icon.svg", sw_text)
+        if shutil.which("node"):
+            r = subprocess.run(["node", "--check", str(sw_path)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+        # Home page includes velocity strip, studio paint rack, staging drawer, and PWA sync modal
+        index = self.pages["index.html"]
+        for needle in (
+            'rel="manifest" href="manifest.webmanifest"',
+            'id="vel-strip"',
+            'id="rack-studio"',
+            'id="stage-forge-strip"',
+            'id="stage-bar"',
+            'id="stage-drawer"',
+            'id="sync-modal"',
+            'id="sync-open-btn"',
+            "Fenrisian Grey Armour",
+        ):
+            self.assertIn(needle, index)
+
+        # Plan page includes burn-down chart, ICS download, print button, and focused shopping list
+        plan_page = self.pages["plan-magmic-fyrd.html"]
+        for needle in (
+            'id="bd-panel"',
+            'id="bd-svg"',
+            'href="plan-magmic-fyrd.ics"',
+            'id="rack-magmic-fyrd"',
+            'data-print-sheet',
+            'id="stage-drawer"',
+            'id="sync-modal"',
+        ):
+            self.assertIn(needle, plan_page)
+
+    def test_cli_advance_dry_run_and_apply(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_proj = Path(tmp) / "proj"
+            tmp_proj.mkdir()
+            copy_project(tmp_proj)
+            before = (tmp_proj / "inventory.csv").read_text(encoding="utf-8")
+
+            r_dry = run(
+                [sys.executable, "summarize.py", "advance", "Vulkyn Flameseekers", "--to", "Built", "--count", "3", "--dry-run"],
+                tmp_proj,
+            )
+            self.assertEqual(r_dry.returncode, 0, r_dry.stderr)
+            self.assertIn("Vulkyn Flameseekers", r_dry.stdout)
+            self.assertEqual((tmp_proj / "inventory.csv").read_text(encoding="utf-8"), before)
+
+            r_apply = run(
+                [sys.executable, "summarize.py", "advance", "Vulkyn Flameseekers", "--to", "Built", "--count", "3"],
+                tmp_proj,
+            )
+            self.assertEqual(r_apply.returncode, 0, r_apply.stderr)
+            after = (tmp_proj / "inventory.csv").read_text(encoding="utf-8")
+            self.assertNotEqual(after, before)
+            self.assertIn("Vulkyn Flameseekers,3,Built", after)
+            self.assertIn("Vulkyn Flameseekers,6,Unbuilt", after)
+            self.assertTrue((tmp_proj / "docs" / "plan-magmic-fyrd.html").exists())
+            r_chk = run([sys.executable, "summarize.py", "--check"], tmp_proj)
+            self.assertEqual(r_chk.returncode, 0, r_chk.stderr)
 
 
 # ---------------------------------------------------------------- git history
@@ -548,17 +644,21 @@ class HobbyJsTests(unittest.TestCase):
     def test_hobby_bench_helpers(self):
         out = self.node(
             'const a=require("./hobby.js"),d=require("./data.json");'
+            'const prio=a.filterWheelUnits(d.units,"priority");'
+            'const plan=a.filterWheelUnits(d.units,"plan:magmic-fyrd");'
             'const fyrd=a.filterWheelUnits(d.units,"fyrd");'
             'const quick=a.filterWheelUnits(d.units,"quick");'
             'const ready=a.filterWheelUnits(d.units,"ready");'
             'const streak=a.computeStreak([{date:"2026-12-22"},{date:"2026-12-23"},{date:"2026-12-24"}],new Date(2026,11,24,18));'
             'const broken=a.computeStreak([{date:"2026-12-20"}],new Date(2026,11,24,18));'
             'console.log(JSON.stringify({'
-            'fyrdLen:fyrd.length,quickOk:quick.every(u=>u.models<=3),'
+            'prioLen:prio.length,planLen:plan.length,fyrdLen:fyrd.length,quickOk:quick.every(u=>u.models<=3),'
             'readyOk:ready.every(u=>u.state==="Built"||u.state==="Primed"),'
             'fmt:[a.formatTimer(1800),a.formatTimer(65),a.formatTimer(0)],'
             'streak:streak,broken:broken}))'
         )
+        self.assertEqual(out["prioLen"], 4)
+        self.assertEqual(out["planLen"], 4)
         self.assertEqual(out["fyrdLen"], 4)
         self.assertTrue(out["quickOk"])
         self.assertTrue(out["readyOk"])
@@ -608,6 +708,17 @@ class HobbyJsTests(unittest.TestCase):
             'const r=a.rank(d,"priority",60,new Date(2027,0,20,20));'
             'console.log(JSON.stringify(r.picks.map(p=>[p.unit.unit,p.tags.map(t=>t[0])])))')
         self.assertTrue(all("late" in tags for _, tags in out))  # nothing built yet by Jan 20
+
+    def test_bundled_hobby_js_exports_all_modules(self):
+        out = self.node(
+            'const a=require("./hobby.js");'
+            'const keys=["rank","pace","filterWheelUnits","computeStreak",'
+            '"applyStagedUpdates","formatCliCommand","baselinePipelineStages",'
+            '"rackStats","formatShoppingList","burndownTodayX","formatBurndownReadout",'
+            '"exportSyncBundle","mergeSyncBundle","encodeSyncPayload","decodeSyncPayload"];'
+            'console.log(JSON.stringify(keys.filter(k=>typeof a[k]!=="function")))'
+        )
+        self.assertEqual(out, [])
 
     def test_pace_matches_python(self):
         out = self.node(

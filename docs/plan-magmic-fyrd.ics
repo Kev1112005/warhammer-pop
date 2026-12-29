@@ -1,0 +1,302 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Warhammer PoP//Build Plan Calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Fyreslayers: Magmic Fyrd Spearhead Build Plan
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20261214@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20261214
+DTEND;VALUE=DATE:20261215
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Build the Magmadroth and 
+ Runefather
+DESCRIPTION:Build the Magmadroth and Runefather. Keep the rider off the bea
+ st for painting.\nDone by end of week: Magmadroth built\nWeek span: Dec 14
+  - Dec 20\nBuild plan: https://kev1112005.github.io/warhammer-pop/plan-mag
+ mic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20261221@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20261221
+DTEND;VALUE=DATE:20261222
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Light week (Christmas)
+DESCRIPTION:Light week (Christmas). Clip\, clean and build the Flameseekers
+ .\nDone by end of week: 10 built\nWeek span: Dec 21 - Dec 27\nBuild plan: 
+ https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20261228@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20261228
+DTEND;VALUE=DATE:20261229
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Light week (New Year)
+DESCRIPTION:Light week (New Year). Build the Hearthguard and the Runesmiter
+ .\nDone by end of week: All 16 built\nWeek span: Dec 28 - Jan 3\nBuild pla
+ n: https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270104@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270104
+DTEND;VALUE=DATE:20270105
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Prime everything
+DESCRIPTION:Prime everything. Try your colour scheme on one Flameseeker.\nD
+ one by end of week: All primed\nWeek span: Jan 4 - Jan 10\nBuild plan: htt
+ ps://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270111@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270111
+DTEND;VALUE=DATE:20270112
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Hearthguard base colours 
+ (skin\, gold\, hair)
+DESCRIPTION:Hearthguard base colours (skin\, gold\, hair).\nWeek span: Jan 
+ 11 - Jan 17\nBuild plan: https://kev1112005.github.io/warhammer-pop/plan-m
+ agmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270118@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270118
+DTEND;VALUE=DATE:20270119
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Hearthguard shade\, highl
+ ights and bases
+DESCRIPTION:Hearthguard shade\, highlights and bases.\nDone by end of week:
+  5 painted\nWeek span: Jan 18 - Jan 24\nBuild plan: https://kev1112005.git
+ hub.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270125@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270125
+DTEND;VALUE=DATE:20270126
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Magmadroth base colours
+DESCRIPTION:Magmadroth base colours.\nWeek span: Jan 25 - Jan 31\nBuild pla
+ n: https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270201@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270201
+DTEND;VALUE=DATE:20270202
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Magmadroth shade and high
+ lights
+DESCRIPTION:Magmadroth shade and highlights.\nWeek span: Feb 1 - Feb 7\nBui
+ ld plan: https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270208@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270208
+DTEND;VALUE=DATE:20270209
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Runefather rider\, glue t
+ o the beast\, base
+DESCRIPTION:Runefather rider\, glue to the beast\, base.\nDone by end of we
+ ek: 6 painted\nWeek span: Feb 8 - Feb 14\nBuild plan: https://kev1112005.g
+ ithub.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270215@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270215
+DTEND;VALUE=DATE:20270216
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Flameseekers 1 to 3
+DESCRIPTION:Flameseekers 1 to 3.\nWeek span: Feb 15 - Feb 21\nBuild plan: h
+ ttps://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270222@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270222
+DTEND;VALUE=DATE:20270223
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Finish Flameseekers 1 to 
+ 3
+DESCRIPTION:Finish Flameseekers 1 to 3. Start 4 to 6.\nDone by end of week:
+  9 painted\nWeek span: Feb 22 - Feb 28\nBuild plan: https://kev1112005.git
+ hub.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270301@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270301
+DTEND;VALUE=DATE:20270302
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Finish Flameseekers 4 to 
+ 6
+DESCRIPTION:Finish Flameseekers 4 to 6.\nDone by end of week: 12 painted\nW
+ eek span: Mar 1 - Mar 7\nBuild plan: https://kev1112005.github.io/warhamme
+ r-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270308@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270308
+DTEND;VALUE=DATE:20270309
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Flameseekers 7 to 9
+DESCRIPTION:Flameseekers 7 to 9.\nWeek span: Mar 8 - Mar 14\nBuild plan: ht
+ tps://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270315@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270315
+DTEND;VALUE=DATE:20270316
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Finish Flameseekers 7 to 
+ 9
+DESCRIPTION:Finish Flameseekers 7 to 9.\nDone by end of week: 15 painted\nW
+ eek span: Mar 15 - Mar 21\nBuild plan: https://kev1112005.github.io/warham
+ mer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270322@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270322
+DTEND;VALUE=DATE:20270323
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Runesmiter\, then any bas
+ e touch-ups
+DESCRIPTION:Runesmiter\, then any base touch-ups.\nDone by end of week: All
+  16 painted\nWeek span: Mar 22 - Mar 28\nBuild plan: https://kev1112005.gi
+ thub.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-week-20270329@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270329
+DTEND;VALUE=DATE:20270330
+SUMMARY:[PoP] Fyreslayers: Magmic Fyrd Spearhead: Buffer week (to Apr 6): c
+ atch up\, varnish\, pack a carry case…
+DESCRIPTION:Buffer week (to Apr 6): catch up\, varnish\, pack a carry case\
+ , print your Spearhead cards.\nDone by end of week: Ready to travel\nWeek 
+ span: Mar 29 - Apr 4\nBuild plan: https://kev1112005.github.io/warhammer-p
+ op/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Build Plan
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-checkpoint-20270110@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270110
+DTEND;VALUE=DATE:20270111
+SUMMARY:★ Checkpoint: Fyreslayers: Magmic Fyrd Spearhead — Everything b
+ uilt and primed
+DESCRIPTION:Checkpoint for Fyreslayers: Magmic Fyrd Spearhead\nEverything b
+ uilt and primed. AdeptiCon registration also opens that day at noon.\nBuil
+ d plan: https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Checkpoint
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P1D
+DESCRIPTION:Checkpoint tomorrow: Fyreslayers: Magmic Fyrd Spearhead — Eve
+ rything built and primed
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-checkpoint-20270214@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270214
+DTEND;VALUE=DATE:20270215
+SUMMARY:★ Checkpoint: Fyreslayers: Magmic Fyrd Spearhead — The Hearthgu
+ ard and the Runefather on Magmadroth are done\, which…
+DESCRIPTION:Checkpoint for Fyreslayers: Magmic Fyrd Spearhead\nThe Hearthgu
+ ard and the Runefather on Magmadroth are done\, which is the hardest model
+ .\nBuild plan: https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd
+ .html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Checkpoint
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P1D
+DESCRIPTION:Checkpoint tomorrow: Fyreslayers: Magmic Fyrd Spearhead — The
+  Hearthguard and the Runefather on Magmadroth are done\, which…
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-checkpoint-20270328@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270328
+DTEND;VALUE=DATE:20270329
+SUMMARY:★ Checkpoint: Fyreslayers: Magmic Fyrd Spearhead — All 16 paint
+ ed
+DESCRIPTION:Checkpoint for Fyreslayers: Magmic Fyrd Spearhead\nAll 16 paint
+ ed. If you're behind here\, the buffer week covers it.\nBuild plan: https:
+ //kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Checkpoint
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P1D
+DESCRIPTION:Checkpoint tomorrow: Fyreslayers: Magmic Fyrd Spearhead — All
+  16 painted
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:pop-magmic-fyrd-event-20270407@warhammer-pop.local
+DTSTAMP:20261214T000000Z
+DTSTART;VALUE=DATE:20270407
+DTEND;VALUE=DATE:20270408
+SUMMARY:🏆 AdeptiCon 2027 (Build and paint)
+DESCRIPTION:Fyreslayers: Magmic Fyrd Spearhead\nGoal: Build and paint\nFor 
+ AdeptiCon 2027 (Apr 7-11)\nBuild plan: https://kev1112005.github.io/warham
+ mer-pop/plan-magmic-fyrd.html
+URL:https://kev1112005.github.io/warhammer-pop/plan-magmic-fyrd.html
+CATEGORIES:Warhammer PoP,Event
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P7D
+DESCRIPTION:7 days until AdeptiCon 2027: Fyreslayers: Magmic Fyrd Spearhead
+END:VALARM
+END:VEVENT
+END:VCALENDAR

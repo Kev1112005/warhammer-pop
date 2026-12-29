@@ -21,9 +21,9 @@ Personal pile of potential across **Warhammer 40,000**, **Age of Sigmar**, **Kil
 
 ## Rules
 
-- **Only hand-edit the source CSVs** (`armies.csv`, `inventory.csv`, `priorities.csv`, `plans/*.csv`) — or `summarize.py`, `test_summarize.py`, `docs/assets/style.css`, `docs/assets/app.js`, and `docs/assets/hero_*.jpg` when changing the site itself.
-- **Never hand-edit generated files:** `SUMMARY.md`, `armies/`, `docs/*.html`, `docs/assets/hobby.css`, `docs/assets/hobby.js`, and the `Current priorities` block above are overwritten on every rebuild. Keep the `<!-- priorities:start ... -->` / `<!-- priorities:end -->` markers intact.
-- Keep `summarize.py` Python 3 standard-library only (no third-party packages).
+- **Only hand-edit the source CSVs** (`armies.csv`, `inventory.csv`, `priorities.csv`, `recipes.csv`, `plans/*.csv`) — or `summarize.py`, `pop/*.py`, `src/css/*.css`, `src/js/*.js`, `test_summarize.py`, `tests/*.py`, `docs/assets/style.css`, `docs/assets/app.js`, and `docs/assets/hero_*.jpg` when changing the site itself.
+- **Never hand-edit generated files:** `SUMMARY.md`, `armies/`, `docs/*.html`, `docs/plan-*.ics`, `docs/manifest.webmanifest`, `docs/sw.js`, `docs/assets/icon.svg`, `docs/assets/hobby.css`, `docs/assets/hobby.js`, and the `Current priorities` block above are overwritten on every rebuild. Keep the `<!-- priorities:start ... -->` / `<!-- priorities:end -->` markers intact.
+- Keep `summarize.py` and `pop/*.py` Python 3 standard-library only (no third-party packages).
 - This repository uses **SHA-256 Git object IDs** (`extensions.objectformat=sha256`). Workflows clone directly instead of using `actions/checkout`, and `build-summary.yml` clones with full history (no `--depth 1`) so the Collection Timeline builds on GitHub Pages.
 - Track work in the Linear project (`HOM-…`). Record schema, generator, workflow, or companion-tool decisions in its Decision Log.
 
@@ -35,8 +35,9 @@ Valid states in `inventory.csv`: `Unbuilt`, `Built`, `Primed`, `Painted`, or bla
 | --- | --- |
 | `armies.csv` | `game_system` (`40k`, `AoS`, `Kill Team`, `Warcry`), `army` (must match `inventory.csv`), `main` (`yes` for main army), `notes`, `owner` (optional; shown on pages, left out of overall totals) |
 | `inventory.csv` | `game_system`, `army`, `box`, `spearhead` (AoS Spearhead name, or blank for extras), `unit_name`, `model_count`, `state`, `notes`, `also_in` (optional `game/army`, `;`-separated; shown on both pages, counted once in overall totals) |
-| `priorities.csv` | `rank` (`1` is highest), `game_system`, `army`, optional `spearhead` / `unit_name`, `goal`, `due` (`YYYY-MM-DD`), `notes`, optional `plan` (`<name>` matching `plans/<name>.csv` → `docs/plan-<name>.html`) |
+| `priorities.csv` | `rank` (`1` is highest), `game_system`, `army`, optional `spearhead` / `unit_name`, `goal`, `due` (`YYYY-MM-DD`), `notes`, optional `plan` (`<name>` matching `plans/<name>.csv` → `docs/plan-<name>.html` and `docs/plan-<name>.ics`) |
 | `plans/<name>.csv` | `kind` (`intro`, `week`, `checkpoint`, `tip`), `date` (`YYYY-MM-DD`; Monday for `week`, required for `week`/`checkpoint`), `text`, `done_by` |
+| `recipes.csv` | `recipe_id`, `game_system`, `army` (must match `armies.csv`), optional `plan`, `title`, `summary`, `step_order`, `stage` (`Base`/`Shade`/`Contrast`/`Layer`/`Dry`/`Highlight`/`Technical`), `paint`, `brand`, `hex` (`#RRGGBB`), `note` |
 
 Rows sharing `(game_system, army, spearhead, unit_name, state)` merge automatically (`Box A + Box B`). To track partial progress (e.g. 5 of 10 painted), split the unit into two rows with different states. Add a new purchase as `Unbuilt` (or blank), update `state` as models progress, or delete the row when sold.
 
@@ -45,18 +46,20 @@ Rows sharing `(game_system, army, spearhead, unit_name, state)` merge automatica
 Requires Python 3 (stdlib only); Node is optional for JS syntax/logic checks in `test_summarize.py`.
 
 ```sh
-python3 summarize.py --check               # validate CSVs and plans; writes nothing
-python3 summarize.py                       # rebuild SUMMARY.md, armies/, docs/, and README priorities
-python3 summarize.py --history-repo PATH   # read Collection Timeline commits from another checkout
-python3 -m unittest test_summarize.py -v   # run all 30 tests (uses temp dirs; leaves repo clean)
-node --check docs/assets/app.js && node --check docs/assets/hobby.js
+python3 summarize.py --check               # validate CSVs, recipes, and plans; writes nothing
+python3 summarize.py                       # rebuild SUMMARY.md, armies/, docs/ (HTML, ICS, PWA), and README priorities
+python3 summarize.py --history-repo PATH   # read Collection Timeline & burn-down commits from another checkout
+python3 summarize.py advance "Vulkyn Flameseekers" --to Built --count 3 --dry-run
+                                           # preview or apply clean row splits/merges in inventory.csv
+python3 -m unittest discover -v            # run all 110 tests (uses temp dirs; leaves repo clean)
+node --check docs/assets/app.js && node --check docs/assets/hobby.js && node --check docs/sw.js
 ```
 
-Open `docs/index.html` in a browser to preview locally.
+Open `docs/index.html` in a browser to preview locally (offline PWA service worker activates on HTTPS or `localhost`).
 
 ## Deploy
 
 GitHub Pages is configured to deploy from **GitHub Actions** (`Settings > Pages > Source: GitHub Actions`).
 
-- **Direct push to `main`** touching CSVs, `plans/**`, `summarize.py`, `test_summarize.py`, `docs/assets/**`, or `.github/workflows/build-summary.yml` runs **Rebuild army pages** (full-history clone → `summarize.py` → commit any diff back to `main` → `--check` + `unittest` → deploy `docs/` to GitHub Pages). You can also trigger it manually from the Actions tab.
+- **Direct push to `main`** touching CSVs, `plans/**`, `summarize.py`, `pop/**`, `src/**`, `test_summarize.py`, `tests/**`, `docs/assets/**`, or `.github/workflows/build-summary.yml` runs **Rebuild army pages** (full-history clone → `--check` → `summarize.py` → `unittest` + `node --check` → commit any diff back to `main` → deploy `docs/` to GitHub Pages). You can also trigger it manually from the Actions tab.
 - **Same-repo pull requests** run **Test and auto-merge** (`.github/workflows/ci.yml`), merge automatically once checks pass (unless marked draft), and chain into **Rebuild army pages** via `workflow_run`.

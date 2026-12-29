@@ -32,9 +32,12 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from pop import analytics, calendar_ics, inventory_ops, pwa, recipes as recipes_mod
+
 ROOT = Path(__file__).resolve().parent
 INVENTORY = ROOT / "inventory.csv"
 ARMY_LIST = ROOT / "armies.csv"
+RECIPES = ROOT / "recipes.csv"
 ARMIES_DIR = ROOT / "armies"
 SUMMARY = ROOT / "SUMMARY.md"
 SITE = ROOT / "docs" / "index.html"
@@ -208,9 +211,9 @@ def load_priorities(armies, problems):
                 pass
             plan_name = slug(clean(row, "plan")) if clean(row, "plan") else ""
             plan = load_plan(plan_name, problems) if plan_name else None
-            prios.append({"rank": rank, "army": army, "what": what, "goal": clean(row, "goal"),
-                          "due": due, "due_date": due_date, "notes": clean(row, "notes"), "units": matched,
-                          "plan_name": plan_name if plan else "", "plan": plan})
+            prios.append({"rank": rank, "army": army, "spearhead": spear, "unit_name": unit, "what": what,
+                          "goal": clean(row, "goal"), "due": due, "due_date": due_date, "notes": clean(row, "notes"),
+                          "units": matched, "plan_name": plan_name if plan else "", "plan": plan})
     prios.sort(key=lambda p: p["rank"])
     return prios
 
@@ -245,6 +248,11 @@ def load_plan(name, problems):
     plan["week"].sort(key=lambda r: r["date"])
     plan["checkpoint"].sort(key=lambda r: r["date"])
     return plan
+
+
+def load_recipes(armies, prios, problems):
+    """Read and validate recipes.csv via pop.recipes."""
+    return recipes_mod.load_recipes(RECIPES, armies, prios, problems)
 
 
 def plan_page_filename(name: str) -> str:
@@ -369,6 +377,7 @@ def summary_page(units, armies, prios):
 # ---------------------------------------------------------------- web pages
 
 DOCS_DIR = ROOT / "docs"
+SRC_DIR = ROOT / "src"
 
 SYSTEM_ORDER = ["40k", "AoS", "Kill Team", "Warcry"]
 
@@ -617,7 +626,10 @@ def render_priorities(prios, current_system: str | None = None) -> str:
             '<div class="priority-foot">'
             f'<span>{esc(progress(p["units"]))}</span>'
             '<span class="priority-links">'
-            + (f'<a class="priority-jump" href="{plan_page_filename(p["plan_name"])}">Build plan →</a>' if p["plan_name"] else "")
+            + (f'<a class="priority-jump" href="{plan_page_filename(p["plan_name"])}">Build plan →</a>'
+               f'<a class="priority-jump" href="{calendar_ics.plan_ics_filename(p["plan_name"])}" '
+               f'download="{calendar_ics.plan_ics_filename(p["plan_name"])}">Calendar (.ics)</a>'
+               if p["plan_name"] else "")
             + f'<a class="priority-jump" href="{href}" data-jump-prio="{army_id}">Focus priority →</a>'
             '</span>'
             '</div>'
@@ -908,7 +920,7 @@ def render_unit_table(army, us) -> str:
     )
 
 
-def render_army_section(army, show_sys_badge: bool) -> str:
+def render_army_section(army, show_sys_badge: bool, recipes=()) -> str:
     aid = anchor(army)
     sys_slug = slug(army["system"])
     total = sum(u["models"] for u in army["units"])
@@ -966,7 +978,7 @@ def render_army_section(army, show_sys_badge: bool) -> str:
                 '</div>'
             )
         bar_wrap = f'<div class="army-bar-wrap">{bar_html(army["units"], "army-bar")}</div>'
-        army_recipes_html = render_army_recipes(aid)
+        army_recipes_html = recipes_mod.render_army_recipes(aid, list(recipes))
         body_html = (
             '<div class="army-body">'
             '<p class="empty-state nomatch" hidden>No units in this army match the active filters.</p>'
@@ -1005,6 +1017,8 @@ def render_html_doc(page_kind: str, meta: dict, page_title: str, description: st
         f'  <title>{esc(page_title)}</title>\n'
         f'  <meta name="description" content="{esc(description)}">\n'
         f'  <link rel="icon" type="image/svg+xml" href="{FAVICON_SVG}">\n'
+        '  <link rel="manifest" href="manifest.webmanifest">\n'
+        '  <meta name="theme-color" content="#121418">\n'
         '  <link rel="stylesheet" href="assets/style.css">\n'
         '  <link rel="stylesheet" href="assets/hobby.css">\n'
         '</head>\n'
@@ -1013,16 +1027,17 @@ def render_html_doc(page_kind: str, meta: dict, page_title: str, description: st
         f'{hero_html}\n'
         f'<main>\n{main_html}\n</main>\n'
         '<footer class="site-footer">'
-        '<span>Built automatically from <code>armies.csv</code>, <code>inventory.csv</code>, <code>priorities.csv</code> and <code>plans/</code>.</span>'
-        '<span><a href="index.html">All Forces</a></span>'
+        '<span>Built automatically from <code>armies.csv</code>, <code>inventory.csv</code>, <code>priorities.csv</code>, <code>recipes.csv</code> and <code>plans/</code>.</span>'
+        f'<span class="footer-actions">{pwa.render_sync_trigger()}<a href="index.html">All Forces</a></span>'
         '</footer>\n'
+        f'{pwa.render_sync_modal()}\n'
         f'{script_html}'
         '</body>\n'
         '</html>\n'
     )
 
 
-def build_home_page(all_units, armies, prios, systems, snapshots=()) -> str:
+def build_home_page(all_units, armies, prios, systems, snapshots=(), recipes=()) -> str:
     nav_html = render_nav("home", all_units, armies, systems)
     hero_html = render_hero(HOME_META, all_units, len(armies))
 
@@ -1033,7 +1048,8 @@ def build_home_page(all_units, armies, prios, systems, snapshots=()) -> str:
     parts = [
         render_priorities(prios),
         render_hobby_picker(picker_data),
-        render_hobby_bench(picker_data, default_filter="all", featured_army=""),
+        render_hobby_bench(picker_data, default_filter="all", featured_army="", prios=prios,
+                           units_ref="hobby-data", recipes=recipes, include_studio_rack=True),
         render_realm_portals(armies, systems),
         render_timeline(snapshots),
         '<div class="section-heading">'
@@ -1057,7 +1073,7 @@ def build_home_page(all_units, armies, prios, systems, snapshots=()) -> str:
             '</div></div>'
         )
         for a in s_armies:
-            parts.append(render_army_section(a, show_sys_badge=True))
+            parts.append(render_army_section(a, show_sys_badge=True, recipes=recipes))
 
     parts.append(
         '<div class="global-empty" id="global-empty" hidden>'
@@ -1066,6 +1082,7 @@ def build_home_page(all_units, armies, prios, systems, snapshots=()) -> str:
         '<button type="button" class="toggle-btn" id="empty-reset-btn">Reset all filters</button>'
         '</div>'
     )
+    parts.append(inventory_ops.render_staging_drawer(INVENTORY))
 
     return render_html_doc(
         page_kind="home",
@@ -1078,7 +1095,7 @@ def build_home_page(all_units, armies, prios, systems, snapshots=()) -> str:
     )
 
 
-def build_system_page(system: str, all_units, armies, prios, systems) -> str:
+def build_system_page(system: str, all_units, armies, prios, systems, recipes=()) -> str:
     meta = sys_meta(system)
     sys_slug = slug(system)
     page_armies = sort_armies_for_web([a for a in armies if a["system"] == system])
@@ -1098,7 +1115,7 @@ def build_system_page(system: str, all_units, armies, prios, systems) -> str:
     ]
 
     for a in page_armies:
-        parts.append(render_army_section(a, show_sys_badge=False))
+        parts.append(render_army_section(a, show_sys_badge=False, recipes=recipes))
 
     parts.append(
         '<div class="global-empty" id="global-empty" hidden>'
@@ -1139,7 +1156,7 @@ PLAN_SCRIPT = (
 )
 
 
-def build_plan_page(prio, all_units, armies, systems) -> str:
+def build_plan_page(prio, all_units, armies, systems, recipes=(), repo=None) -> str:
     plan, army, units = prio["plan"], prio["army"], prio["units"]
     meta = dict(sys_meta(army["system"]))
     meta["eyebrow"] = f"Priority #{prio['rank']} · Build plan"
@@ -1174,7 +1191,15 @@ def build_plan_page(prio, all_units, armies, systems) -> str:
     parts = []
     if plan["intro"]:
         parts.append('<section class="plan-intro">' + "".join(f"<p>{esc(r['text'])}</p>" for r in plan["intro"]) + "</section>")
+    parts.append(
+        '<div class="plan-actions-bar">'
+        f'{calendar_ics.render_calendar_button(prio["plan_name"])}'
+        f'{pwa.render_print_button("Print Bench Sheet")}'
+        '</div>'
+    )
     parts.append(render_countdown_panel(prio))
+    prio_hist = analytics.read_priority_history(repo, prio, current_units=units) if repo and is_git_repo(repo) else []
+    parts.append(analytics.render_plan_burndown(prio, prio_hist))
 
     parts.append('<div class="section-heading"><h2>The units</h2>'
                  '<span class="section-meta">Live from inventory.csv</span></div>')
@@ -1213,14 +1238,31 @@ def build_plan_page(prio, all_units, armies, systems) -> str:
         parts.append('<div class="section-heading"><h2>Tips that keep it moving</h2></div>')
         parts.append('<ul class="plan-list">' + "".join(f'<li>{esc(r["text"])}</li>' for r in plan["tip"]) + "</ul>")
 
+    army_aid = anchor(army)
+    plan_recipes = [r for r in recipes if r.get("plan") == prio["plan_name"] or r.get("armyId") == army_aid]
+    if plan_recipes:
+        parts.append(
+            recipes_mod.render_paint_shopping_list(
+                plan_recipes,
+                scope_id=prio["plan_name"],
+                heading=f"{prio['what']} Paint Shopping List",
+                subtitle="Deduplicated across all recipes for this plan · tick off pots already on your rack",
+            )
+        )
+
     plan_picker_data = hobby_picker_data(units, armies, [prio])
     parts.append(
         render_hobby_bench(
             plan_picker_data,
-            default_filter="fyrd" if prio["plan_name"] == "magmic-fyrd" else "all",
-            featured_army=anchor(army),
+            default_filter=f"plan:{prio['plan_name']}" if prio.get("plan_name") else "priority",
+            featured_army=army_aid,
+            prios=[prio],
+            featured_plan=prio.get("plan_name", ""),
+            recipes=recipes,
+            include_studio_rack=False,
         )
     )
+    parts.append(inventory_ops.render_staging_drawer(INVENTORY))
 
     return render_html_doc(
         page_kind="plan",
@@ -1490,243 +1532,57 @@ FORGE_PRESETS = [
     (60, "60m Deep Forge Focus"),
 ]
 
-WHEEL_FILTERS = [
-    ("all", "All Unpainted"),
-    ("fyrd", "AdeptiCon Magmic Fyrd"),
-    ("quick", "Quick Wins (\u2264 3 models)"),
-    ("ready", "Built & Ready to Paint"),
-]
+def wheel_filters_for(prios=(), featured_plan: str = "") -> list[tuple[str, str]]:
+    """Build Spin-the-Pile wheel filter chips dynamically from active priorities."""
+    filters = [("all", "All Unpainted")]
+    if featured_plan:
+        matched = [p for p in prios if p.get("plan_name") == featured_plan]
+        label = f"\u2605 {matched[0]['what']}" if matched else f"\u2605 {featured_plan}"
+        filters.append((f"plan:{featured_plan}", label))
+    elif prios:
+        label = f"\u2605 Priority: {prios[0]['what']}" if len(prios) == 1 else "\u2605 Active Priorities"
+        filters.append(("priority", label))
+    filters.extend([
+        ("quick", "Quick Wins (\u2264 3 models)"),
+        ("ready", "Built & Ready to Paint"),
+    ])
+    return filters
 
-PAINT_RECIPES = [
-    {
-        "id": "fyreslayers-flesh",
-        "armyId": "aos-fyreslayers",
-        "army": "Magmic Fyrd Fyreslayers",
-        "system": "AoS",
-        "plan": "magmic-fyrd",
-        "title": "Fyreslayer Flesh",
-        "summary": "Warm sun-forged duardin skin with crisp muscle definition.",
-        "steps": [
-            {"stage": "Base", "paint": "Bugman's Glow", "hex": "#834F44", "note": "Two thin coats over warm or grey primer"},
-            {"stage": "Shade", "paint": "Reikland Fleshshade", "hex": "#7A3422", "note": "Work into muscle recesses and knuckles"},
-            {"stage": "Layer", "paint": "Cadian Fleshtone", "hex": "#C77E5C", "note": "Re-establish raised musculature and shoulders"},
-            {"stage": "Highlight", "paint": "Kislev Flesh", "hex": "#D6A27C", "note": "Fine edge on brows, nose, and top deltoids"},
-        ],
-    },
-    {
-        "id": "fyreslayers-runes",
-        "armyId": "aos-fyreslayers",
-        "army": "Magmic Fyrd Fyreslayers",
-        "system": "AoS",
-        "plan": "magmic-fyrd",
-        "title": "Volcanic Magma Runes",
-        "summary": "Molten ur-gold runes and blazing crests that pop from tabletop distance.",
-        "steps": [
-            {"stage": "Base", "paint": "Mephiston Red", "hex": "#9A1115", "note": "Coat runes, mohawk roots, and hearth-braziers"},
-            {"stage": "Layer", "paint": "Troll Slayer Orange", "hex": "#F16C23", "note": "Build bright mid-glow across upper curves"},
-            {"stage": "Layer", "paint": "Fire Dragon Bright", "hex": "#F58C29", "note": "Focus on inner rune centers and flame tips"},
-            {"stage": "Highlight", "paint": "Flash Gitz Yellow", "hex": "#FFF300", "note": "Pinpoint hot-core dots in deepest magma cracks"},
-        ],
-    },
-    {
-        "id": "fyreslayers-gold",
-        "armyId": "aos-fyreslayers",
-        "army": "Magmic Fyrd Fyreslayers",
-        "system": "AoS",
-        "plan": "magmic-fyrd",
-        "title": "Burnished Gold & Brass",
-        "summary": "Forge-heated ur-gold weapons, crests, and axe trim.",
-        "steps": [
-            {"stage": "Base", "paint": "Retributor Armour", "hex": "#C39E46", "note": "Solid metallic base on all runes and crests"},
-            {"stage": "Shade", "paint": "Agrax Earthshade", "hex": "#3D2E1E", "note": "Deepen rivets, beard clasps, and axe engravings"},
-            {"stage": "Layer", "paint": "Auric Armour Gold", "hex": "#E5C158", "note": "Restore luster on raised bevels and trims"},
-            {"stage": "Highlight", "paint": "Stormhost Silver", "hex": "#D0D6D8", "note": "Tiny specular dots on corners and axe edges"},
-        ],
-    },
-    {
-        "id": "fyreslayers-base",
-        "armyId": "aos-fyreslayers",
-        "army": "Magmic Fyrd Fyreslayers",
-        "system": "AoS",
-        "plan": "magmic-fyrd",
-        "title": "Ash & Lava Base",
-        "summary": "Charred Aqshy basalt stone framing glowing lava fissures.",
-        "steps": [
-            {"stage": "Base", "paint": "Abaddon Black", "hex": "#18191B", "note": "Charred basalt rock and bevelled base rim"},
-            {"stage": "Layer", "paint": "Eshin Grey", "hex": "#4A4F54", "note": "Heavy drybrush across textured volcanic stone"},
-            {"stage": "Highlight", "paint": "Dawnstone", "hex": "#7A8085", "note": "Light top-edge drybrush for ash-dusted ridges"},
-            {"stage": "Highlight", "paint": "Troll Slayer Orange", "hex": "#F16C23", "note": "Lava channels, finished with Yriel Yellow (#FFD900) core"},
-        ],
-    },
-    {
-        "id": "da-caliban-green",
-        "armyId": "40k-dark-angels",
-        "army": "Dark Angels",
-        "system": "40k",
-        "plan": "",
-        "title": "Caliban Green Armor",
-        "summary": "Classic moody First Legion power armor with razor-sharp edge highlights.",
-        "steps": [
-            {"stage": "Base", "paint": "Caliban Green", "hex": "#003D15", "note": "Smooth basecoat across all ceramite panels"},
-            {"stage": "Shade", "paint": "Nuln Oil", "hex": "#181A1C", "note": "Recess shade panel lines, vents, and armor joints"},
-            {"stage": "Layer", "paint": "Warpstone Glow", "hex": "#1E7332", "note": "Clean chunky edge highlight on upward-facing edges"},
-            {"stage": "Highlight", "paint": "Moot Green", "hex": "#52B244", "note": "Fine corner-only specular highlight on helmets & pauldrons"},
-        ],
-    },
-    {
-        "id": "da-deathwing-bone",
-        "armyId": "40k-dark-angels",
-        "army": "Dark Angels",
-        "system": "40k",
-        "plan": "",
-        "title": "Bone Deathwing",
-        "summary": "Warm parchment-ivory Terminator armor for the 1st Company.",
-        "steps": [
-            {"stage": "Base", "paint": "Zandri Dust", "hex": "#988E56", "note": "Warm khaki foundation for even ivory coverage"},
-            {"stage": "Shade", "paint": "Seraphim Sepia", "hex": "#845125", "note": "Controlled wash into recesses and shoulder trim"},
-            {"stage": "Layer", "paint": "Ushabti Bone", "hex": "#BCAD7E", "note": "Build smooth bone plates leaving sepia in joints"},
-            {"stage": "Highlight", "paint": "Screaming Skull", "hex": "#D9D2B0", "note": "Crisp final edge highlight on knee pads & greaves"},
-        ],
-    },
-    {
-        "id": "da-crimson-robes",
-        "armyId": "40k-dark-angels",
-        "army": "Dark Angels",
-        "system": "40k",
-        "plan": "",
-        "title": "Crimson Robes",
-        "summary": "Rich monastic crimson for Inner Circle tabards, hoods, and wax seals.",
-        "steps": [
-            {"stage": "Base", "paint": "Khorne Red", "hex": "#650001", "note": "Deep crimson base over robes and weapon casings"},
-            {"stage": "Shade", "paint": "Carroburg Crimson", "hex": "#571723", "note": "Pool into cloth folds and undersides of cloaks"},
-            {"stage": "Layer", "paint": "Wazdakka Red", "hex": "#88181B", "note": "Glaze and layer onto raised drapery ridges"},
-            {"stage": "Highlight", "paint": "Wild Rider Red", "hex": "#E62E25", "note": "Sharp top folds and hem edges for tabletop pop"},
-        ],
-    },
-    {
-        "id": "csm-black-gold",
-        "armyId": "40k-chaos-space-marines",
-        "army": "Chaos Space Marines",
-        "system": "40k",
-        "plan": "",
-        "title": "Black & Gold Trim",
-        "summary": "Black Legion obsidian ceramite paired with ornate gilded Chaos trim.",
-        "steps": [
-            {"stage": "Base", "paint": "Abaddon Black", "hex": "#18191B", "note": "Rich matte black armor panels (edge with Dark Reaper)"},
-            {"stage": "Base", "paint": "Retributor Armour", "hex": "#C39E46", "note": "Carefully block in baroque Chaos armor trim"},
-            {"stage": "Shade", "paint": "Agrax Earthshade", "hex": "#3D2E1E", "note": "Wash gold trim to age and define rivets"},
-            {"stage": "Highlight", "paint": "Liberator Gold", "hex": "#D3B574", "note": "Pick out top trim spikes and horned edges"},
-        ],
-    },
-    {
-        "id": "csm-warp-glow",
-        "armyId": "40k-chaos-space-marines",
-        "army": "Chaos Space Marines",
-        "system": "40k",
-        "plan": "",
-        "title": "Warp Glow",
-        "summary": "Arcane plasma coils, daemonic eyes, and warp-charged vents.",
-        "steps": [
-            {"stage": "Base", "paint": "Kantor Blue", "hex": "#0F2654", "note": "Deep base in plasma troughs and eye lenses"},
-            {"stage": "Layer", "paint": "Thousand Sons Blue", "hex": "#00658B", "note": "Mid-tone across glowing coils and runes"},
-            {"stage": "Layer", "paint": "Ahriman Blue", "hex": "#0093AD", "note": "Concentrate toward the center of the energy source"},
-            {"stage": "Highlight", "paint": "Baharroth Blue", "hex": "#58C1D6", "note": "Bright core dot and subtle OSL edge catch"},
-        ],
-    },
-]
-
-
-def render_recipe_card(recipe: dict, open_by_default: bool = False) -> str:
-    """Render a single expandable Paint Recipe card with hex swatches, step check-offs, and Copy button."""
-    swatches = "".join(
-        f'<span class="rc-mini-swatch" style="--sw:{esc(st["hex"])}" title="{esc(st["paint"])}"></span>'
-        for st in recipe["steps"]
-    )
-    copy_lines = [f'{recipe["title"]} ({recipe["army"]})'] + [
-        f'{i + 1}. [{st["stage"]}] {st["paint"]} ({st["hex"]}) - {st["note"]}'
-        for i, st in enumerate(recipe["steps"])
-    ]
-    copy_payload = "\n".join(copy_lines)
-    steps_html = []
-    for idx, st in enumerate(recipe["steps"]):
-        step_key = f'{recipe["id"]}:{idx}'
-        steps_html.append(
-            '<li class="rc-step">'
-            '<label class="rc-step-label">'
-            f'<input type="checkbox" data-recipe-step="{esc(step_key)}" aria-label="{esc(st["stage"] + ": " + st["paint"])}">'
-            '<span class="rc-check-box" aria-hidden="true"></span>'
-            f'<span class="rc-swatch" style="--sw:{esc(st["hex"])}" aria-hidden="true"></span>'
-            '<span class="rc-step-body">'
-            f'<span class="rc-step-top"><span class="rc-stage">{esc(st["stage"])}</span>'
-            f'<strong class="rc-paint">{esc(st["paint"])}</strong>'
-            f'<code class="rc-hex">{esc(st["hex"])}</code></span>'
-            f'<span class="rc-note">{esc(st["note"])}</span>'
-            '</span></label></li>'
-        )
-    open_attr = " open" if open_by_default else ""
-    return (
-        f'<details class="recipe-card" data-recipe-army="{esc(recipe["armyId"])}" data-recipe-id="{esc(recipe["id"])}"{open_attr}>'
-        '<summary class="recipe-summary">'
-        '<div class="recipe-head-left">'
-        f'<span class="recipe-army-tag">{esc(recipe["army"])}</span>'
-        f'<h4 class="recipe-title">{esc(recipe["title"])}</h4>'
-        '</div>'
-        '<div class="recipe-head-right">'
-        f'<span class="rc-mini-strip" aria-hidden="true">{swatches}</span>'
-        f'<span class="recipe-caret" aria-hidden="true">{CHEVRON_SVG}</span>'
-        '</div></summary>'
-        '<div class="recipe-body">'
-        f'<p class="recipe-summary-text">{esc(recipe["summary"])}</p>'
-        f'<ol class="recipe-steps">{"".join(steps_html)}</ol>'
-        '<div class="recipe-foot">'
-        f'<span class="rc-progress" data-recipe-progress="{esc(recipe["id"])}">0/{len(recipe["steps"])} steps</span>'
-        f'<button type="button" class="toggle-btn rc-copy-btn" data-copy-recipe="{esc(copy_payload)}">\U0001f4cb Copy Paint List</button>'
-        '</div></div></details>'
-    )
-
-
-def render_army_recipes(army_id: str) -> str:
-    """Automatically surface matching Paint Recipe cards inside an army section."""
-    matched = [r for r in PAINT_RECIPES if r["armyId"] == army_id]
-    if not matched:
-        return ""
-    cards = "".join(render_recipe_card(r, open_by_default=False) for r in matched)
-    return (
-        '<div class="army-recipes" aria-label="Curated paint recipes">'
-        '<div class="army-recipes-head">'
-        '<span class="army-recipes-kicker">\U0001f3a8 Curated Paint Recipes</span>'
-        f'<span class="army-recipes-meta">{len(matched)} {"recipe" if len(matched) == 1 else "recipes"} \u00b7 swatches &amp; step check-offs</span>'
-        '</div>'
-        f'<div class="recipe-grid">{cards}</div>'
-        '</div>'
-    )
-
-
-def hobby_bench_data(picker_data: dict, default_filter: str = "all", featured_army: str = "") -> dict:
+def hobby_bench_data(picker_data: dict, default_filter: str = "all", featured_army: str = "",
+                     units_ref: str = "", recipes=()) -> dict:
     """Payload embedded as #bench-data for the Interactive Hobby Bench."""
-    return {
+    payload = {
         "defaultFilter": default_filter,
         "featuredArmy": featured_army,
         "states": STATE_CSS_VAR,
-        "units": picker_data.get("units", []),
         "stages": BATCH_PIPELINE_STAGES,
         "presets": [{"minutes": m, "label": lbl} for m, lbl in FORGE_PRESETS],
-        "recipes": PAINT_RECIPES,
+        "recipes": list(recipes),
     }
+    if units_ref:
+        payload["unitsRef"] = units_ref
+    else:
+        payload["units"] = picker_data.get("units", [])
+    return payload
 
 
-def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_army: str = "") -> str:
+def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_army: str = "",
+                       prios=(), featured_plan: str = "", units_ref: str = "",
+                       recipes=(), include_studio_rack: bool = False) -> str:
     """Render the warm forge-and-parchment Interactive Hobby Bench (Wheel + Forge Timer + Paint Recipes)."""
     units = picker_data.get("units", [])
     if not units:
         return ""
-    bench_payload = hobby_bench_data(picker_data, default_filter=default_filter, featured_army=featured_army)
+    recipe_list = list(recipes)
+    bench_payload = hobby_bench_data(picker_data, default_filter=default_filter,
+                                     featured_army=featured_army, units_ref=units_ref, recipes=recipe_list)
 
-    # Wheel filter chips
+    # Wheel filter chips (data-driven from priorities.csv)
+    wheel_filters = wheel_filters_for(prios=prios, featured_plan=featured_plan)
     wheel_chips = "".join(
         f'<button type="button" class="chip" data-wheel-filter="{esc(k)}" '
         f'aria-pressed="{"true" if k == default_filter else "false"}">{esc(lbl)}</button>'
-        for k, lbl in WHEEL_FILTERS
+        for k, lbl in wheel_filters
     )
 
     # Forge unit selector options
@@ -1757,7 +1613,7 @@ def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_
     # Paint recipe army filter tabs
     recipe_armies = []
     seen_a = set()
-    for r in PAINT_RECIPES:
+    for r in recipe_list:
         if r["armyId"] not in seen_a:
             seen_a.add(r["armyId"])
             recipe_armies.append((r["armyId"], r["army"]))
@@ -1773,8 +1629,17 @@ def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_
         )
 
     recipe_cards = "".join(
-        render_recipe_card(r, open_by_default=(bool(featured_army) and r["armyId"] == featured_army))
-        for r in PAINT_RECIPES
+        recipes_mod.render_recipe_card(r, open_by_default=(bool(featured_army) and r["armyId"] == featured_army))
+        for r in recipe_list
+    )
+    studio_rack_html = (
+        recipes_mod.render_paint_shopping_list(
+            recipe_list,
+            scope_id="studio",
+            heading="Studio Paint Rack & Shopping List",
+            subtitle="Deduplicated across all curated recipes \u00b7 synced across every page",
+        )
+        if include_studio_rack and recipe_list else ""
     )
 
     return (
@@ -1785,6 +1650,7 @@ def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_
         '<h2 class="picker-title">Hobby Bench</h2>'
         '</div>'
         '<div class="bench-head-actions">'
+        f'{pwa.render_print_button("Print Recipes")}'
         '<button type="button" class="toggle-btn" id="wheel-sound-btn" aria-pressed="false" title="Toggle procedural forge audio">'
         '\U0001f507 Sound Off</button>'
         '</div>'
@@ -1853,6 +1719,7 @@ def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_
         '<button type="button" class="toggle-btn forge-done-btn" id="forge-complete-btn">\u2713 Log Complete</button>'
         '</div>'
         '</div>'
+        f'{inventory_ops.render_forge_staging_bar()}'
 
         '<div class="forge-pipeline">'
         '<div class="forge-pipeline-head">'
@@ -1884,6 +1751,7 @@ def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_
         f'<div class="chip-row" role="group" aria-label="Filter recipes by army">{"".join(recipe_tabs)}</div>'
         '</div>'
         f'<div class="recipe-grid">{recipe_cards}</div>'
+        f'{studio_rack_html}'
         '</div>'
 
         f'{json_script("bench-data", bench_payload)}'
@@ -2163,6 +2031,7 @@ def render_timeline(snaps) -> str:
         '<button type="button" data-tl-mode="share" aria-pressed="false">Share</button>'
         '</div></div>'
         f'<div class="timeline-stats">{stats_html}</div>'
+        f'{analytics.render_velocity_strip(snaps)}'
         f'<div class="timeline-scroll"><svg class="timeline-svg" data-mode="models" viewBox="0 0 {W} {H}" '
         f'aria-label="{esc(summary)}">{"".join(grid)}{"".join(cols)}{"".join(labels)}</svg></div>'
         '<div class="timeline-foot">'
@@ -2176,3045 +2045,37 @@ def render_timeline(snaps) -> str:
 
 # ---------------------------------------------------------------- hobby assets
 
-# Written to docs/assets/hobby.css and hobby.js on every run, so this script stays
-# the only thing to change. They build on the variables in docs/assets/style.css.
+# Bundled from src/css/*.css and src/js/*.js into docs/assets/hobby.{css,js} on every run.
+# Edit the source files under src/, never docs/assets/hobby.{css,js}.
 
-HOBBY_CSS = """\
-/* Pile of Potential: Tonight's Hobby Picker, plan countdowns and the Collection Timeline.
-   Generated by summarize.py (HOBBY_CSS); edit it there. Builds on style.css. */
 
-/* ---------- Shared panel shell (dark parchment) ---------- */
+def _bundle_sources(subdir: str, ext: str, header: str) -> str:
+    folder = SRC_DIR / subdir
+    parts = [header]
+    if folder.is_dir():
+        for src_file in sorted(folder.glob(f"*{ext}")):
+            parts.append(src_file.read_text(encoding="utf-8").rstrip() + "\n")
+    return "\n".join(parts)
 
-.picker-panel,
-.timeline-panel,
-.countdown-panel {
-  position: relative;
-  margin: 0 0 28px;
-  padding: 20px 22px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--accent-mid);
-  background:
-    radial-gradient(ellipse 70% 120% at 0% 0%, var(--accent-soft), transparent 62%),
-    linear-gradient(160deg, rgba(36, 30, 21, 0.94), rgba(16, 18, 22, 0.96) 58%);
-  box-shadow: var(--shadow-soft);
-}
 
-.timeline-panel {
-  margin-top: 30px;
-  border-color: var(--border-strong);
-}
+def load_hobby_css() -> str:
+    return _bundle_sources(
+        "css",
+        ".css",
+        "/* Generated by summarize.py from src/css/*.css; edit those sources instead. */\n",
+    )
 
-.countdown-panel {
-  margin-top: 26px;
-}
 
-.picker-head,
-.timeline-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px 18px;
-  margin-bottom: 16px;
-}
+def load_hobby_js() -> str:
+    return _bundle_sources(
+        "js",
+        ".js",
+        "/* Generated by summarize.py from src/js/*.js; edit those sources instead. */\n",
+    )
 
-.picker-kicker {
-  margin-bottom: 4px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
 
-.picker-title,
-.timeline-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.22rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: var(--ink);
-}
-
-.picker-sub {
-  font-size: 0.82rem;
-  color: var(--ink-muted);
-}
-
-/* ---------- Tonight's Hobby Picker ---------- */
-
-.picker-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 14px 28px;
-  margin-bottom: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.picker-control .chip-row {
-  gap: 6px;
-}
-
-.picker-result {
-  display: grid;
-  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.picker-empty,
-.picker-note {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 0.88rem;
-}
-
-.picker-note {
-  grid-column: 1 / -1;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.pick-card {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  padding: 16px 18px;
-  border-radius: var(--radius-md);
-  background: rgba(12, 14, 17, 0.8);
-  border: 1px solid var(--border-strong);
-  box-shadow: inset 3px 0 0 var(--accent);
-  animation: pick-in 280ms var(--ease);
-}
-
-@keyframes pick-in {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: none; }
-}
-
-.pick-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.pick-army {
-  font-size: 0.78rem;
-  color: var(--ink-muted);
-}
-
-.pick-unit {
-  margin: 2px 0 0;
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: var(--ink);
-}
-
-.pick-step {
-  flex-shrink: 0;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: var(--c);
-  color: #0d0f12;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.pick-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.pick-tag {
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--ink-secondary);
-  font-size: 0.74rem;
-  font-weight: 600;
-}
-
-.pick-tag.tag-prio {
-  background: rgba(62, 165, 109, 0.16);
-  border-color: rgba(62, 165, 109, 0.42);
-  color: #8ee0b0;
-}
-
-.pick-tag.tag-plan {
-  background: var(--accent-soft);
-  border-color: var(--accent-mid);
-  color: var(--accent);
-}
-
-.pick-tag.tag-late {
-  background: rgba(182, 61, 57, 0.16);
-  border-color: rgba(182, 61, 57, 0.46);
-  color: #f0a29e;
-}
-
-.pick-tag.tag-main {
-  color: var(--accent);
-}
-
-.pick-plan {
-  margin: 0;
-  font-size: 1.02rem;
-  line-height: 1.5;
-  color: var(--ink);
-}
-
-.pick-facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  font-size: 0.82rem;
-  color: var(--ink-secondary);
-}
-
-.pick-facts b {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.pick-week {
-  margin: 0;
-  padding: 8px 11px;
-  border-radius: var(--radius-sm);
-  border-left: 2px solid var(--accent-mid);
-  background: rgba(255, 255, 255, 0.035);
-  font-size: 0.83rem;
-  color: var(--ink-secondary);
-}
-
-.pick-week strong {
-  color: var(--ink);
-}
-
-.pick-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 18px;
-  margin-top: 2px;
-}
-
-.pick-jump,
-.pick-link {
-  font-size: 0.86rem;
-  font-weight: 600;
-}
-
-.pick-next {
-  margin-left: auto;
-}
-
-.pick-side {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.pick-side .filter-label {
-  margin-bottom: 0;
-}
-
-.pick-alt {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--ink-secondary);
-  font-size: 0.78rem;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
-}
-
-.pick-alt:hover {
-  border-color: var(--accent-mid);
-  background: var(--surface-hover);
-  color: var(--ink);
-}
-
-.pick-alt strong {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.pick-counter {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  color: var(--ink-muted);
-}
-
-tr.row-flash td {
-  animation: row-flash 2.4s var(--ease);
-}
-
-@keyframes row-flash {
-  0%, 45% { background: var(--accent-soft); }
-  100% { background: transparent; }
-}
-
-section.army-section.section-flash {
-  box-shadow: 0 0 0 2px var(--accent-mid), var(--shadow-card);
-  transition: box-shadow 600ms var(--ease);
-}
-
-/* ---------- Countdown and pace (plan pages, priority cards) ---------- */
-
-.countdown-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-}
-
-.cd-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: rgba(12, 14, 17, 0.74);
-}
-
-.cd-tile.cd-event {
-  border-color: var(--accent-mid);
-}
-
-.cd-label {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.cd-date {
-  font-size: 0.84rem;
-  color: var(--ink-secondary);
-}
-
-.cd-num {
-  margin-top: 6px;
-  font-family: var(--font-display);
-  font-size: 2.3rem;
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
-
-.cd-unit {
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-}
-
-.cd-clock,
-.cd-sub {
-  margin-top: 4px;
-  font-size: 0.76rem;
-  color: var(--ink-muted);
-}
-
-.cd-clock {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.cd-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-  margin-top: 14px;
-  font-size: 0.85rem;
-  color: var(--ink-secondary);
-}
-
-.cd-verdict {
-  padding: 4px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  font-weight: 600;
-}
-
-.cd-verdict.good {
-  background: rgba(62, 165, 109, 0.16);
-  border-color: rgba(62, 165, 109, 0.45);
-  color: #8ee0b0;
-}
-
-.cd-verdict.warn {
-  background: rgba(214, 154, 54, 0.15);
-  border-color: rgba(214, 154, 54, 0.45);
-  color: #f0c27a;
-}
-
-.cd-verdict.bad {
-  background: rgba(182, 61, 57, 0.16);
-  border-color: rgba(182, 61, 57, 0.46);
-  color: #f0a29e;
-}
-
-.cd-week strong {
-  color: var(--ink);
-}
-
-.prio-countdown {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--accent-mid);
-  background: var(--accent-soft);
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-}
-
-.prio-countdown b {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.pc-icon {
-  color: var(--accent);
-}
-
-/* ---------- Plan tick boxes ---------- */
-
-.plan-table .tick-col,
-.plan-table .tick-cell {
-  width: 48px;
-  text-align: center;
-}
-
-.tick {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  cursor: pointer;
-}
-
-.tick input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.tick-box {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  border: 1.5px solid var(--border-strong);
-  background: var(--bg-elevated);
-  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
-}
-
-.tick-box::after {
-  content: "";
-  width: 6px;
-  height: 11px;
-  border: solid #08180f;
-  border-width: 0 2.5px 2.5px 0;
-  transform: translate(0, -1px) rotate(45deg);
-  opacity: 0;
-  transition: opacity 140ms var(--ease);
-}
-
-.tick:hover .tick-box {
-  border-color: var(--accent);
-}
-
-.tick input:checked + .tick-box {
-  background: var(--state-painted);
-  border-color: var(--state-painted);
-}
-
-.tick input:checked + .tick-box::after {
-  opacity: 1;
-}
-
-.tick input:focus-visible + .tick-box {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.plan-table tr.is-ticked td:not(.tick-cell) {
-  opacity: 0.55;
-}
-
-.plan-table tr.is-ticked td:nth-child(3) {
-  text-decoration: line-through;
-  text-decoration-color: rgba(241, 236, 227, 0.4);
-}
-
-.checkpoint-list {
-  padding-left: 0;
-  list-style: none;
-}
-
-.checkpoint-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.checkpoint-list .cp-text {
-  padding-top: 5px;
-}
-
-.checkpoint-list li.is-ticked .cp-text {
-  opacity: 0.55;
-  text-decoration: line-through;
-}
-
-/* ---------- Collection Timeline ---------- */
-
-.timeline-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.tl-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: rgba(12, 14, 17, 0.62);
-}
-
-.tl-stat-label {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.tl-stat-num {
-  font-family: var(--font-display);
-  font-size: 1.45rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.tl-stat-delta {
-  font-size: 0.76rem;
-  color: var(--ink-muted);
-}
-
-.tl-stat-delta.up {
-  color: #8ee0b0;
-}
-
-.timeline-scroll {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 8px 6px 2px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: rgba(10, 12, 15, 0.55);
-}
-
-.timeline-svg {
-  display: block;
-  width: 100%;
-  min-width: 620px;
-  height: auto;
-}
-
-.tl-grid {
-  stroke: rgba(235, 224, 200, 0.08);
-  stroke-width: 1;
-}
-
-.tl-tick {
-  stroke: rgba(235, 224, 200, 0.25);
-  stroke-width: 1;
-}
-
-.tl-y,
-.tl-x {
-  fill: var(--ink-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.tl-y {
-  text-anchor: end;
-}
-
-.tl-x {
-  text-anchor: middle;
-}
-
-.tl-hit {
-  fill: transparent;
-}
-
-.tl-col {
-  cursor: pointer;
-  outline: none;
-}
-
-.tl-col rect:not(.tl-hit) {
-  transition: opacity 160ms var(--ease);
-}
-
-.timeline-svg:hover .tl-col rect:not(.tl-hit) {
-  opacity: 0.55;
-}
-
-.timeline-svg .tl-col:hover rect:not(.tl-hit),
-.timeline-svg .tl-col:focus rect:not(.tl-hit),
-.timeline-svg .tl-col.is-active rect:not(.tl-hit) {
-  opacity: 1;
-}
-
-.tl-col:hover .tl-hit,
-.tl-col:focus .tl-hit,
-.tl-col.is-active .tl-hit {
-  fill: rgba(235, 224, 200, 0.06);
-}
-
-.timeline-svg[data-mode="models"] .tl-s,
-.timeline-svg[data-mode="share"] .tl-m {
-  display: none;
-}
-
-.timeline-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-top: 10px;
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-}
-
-.timeline-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-}
-
-.tl-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.tl-key i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--c);
-}
-
-.timeline-readout {
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  color: var(--ink-muted);
-}
-
-@media (max-width: 780px) {
-  .picker-panel,
-  .timeline-panel,
-  .countdown-panel {
-    padding: 16px 14px;
-  }
-
-  .picker-result {
-    grid-template-columns: 1fr;
-  }
-
-  .pick-next {
-    margin-left: 0;
-  }
-
-  .countdown-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .cd-tile {
-    padding: 12px;
-  }
-
-  .cd-num {
-    font-size: 1.9rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pick-card,
-  tr.row-flash td,
-  .forge-ring-wrap.is-running .forge-ring-progress {
-    animation: none;
-  }
-}
-
-/* ---------- Interactive Hobby Bench (Forge & Parchment Studio) ---------- */
-
-.bench-jump-link {
-  color: var(--accent);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.bench-panel {
-  position: relative;
-  margin: 0 0 28px;
-  padding: 22px 24px;
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(224, 130, 47, 0.42);
-  background:
-    radial-gradient(ellipse 65% 90% at 100% 0%, rgba(224, 130, 47, 0.14), transparent 62%),
-    radial-gradient(ellipse 60% 80% at 0% 100%, var(--accent-soft), transparent 62%),
-    linear-gradient(165deg, rgba(35, 25, 19, 0.96), rgba(15, 17, 21, 0.98) 62%);
-  box-shadow: var(--shadow-card);
-  scroll-margin-top: 76px;
-}
-
-.bench-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px 18px;
-  margin-bottom: 18px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.bench-head-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.bench-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 18px;
-  align-items: start;
-}
-
-.bench-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px;
-  border-radius: var(--radius-md);
-  background: rgba(12, 14, 18, 0.8);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-soft);
-}
-
-.bench-card-kicker {
-  font-family: var(--font-mono);
-  font-size: 0.69rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #e89b52;
-  margin-bottom: 2px;
-}
-
-.bench-card-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.06rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--ink);
-}
-
-.bench-primary-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(245, 168, 86, 0.65);
-  background: linear-gradient(180deg, #e09643, #b96822);
-  color: #140c05;
-  font-size: 0.86rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(224, 130, 47, 0.25);
-  transition: transform 140ms var(--ease), filter 140ms var(--ease), opacity 140ms var(--ease);
-}
-
-.bench-primary-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  filter: brightness(1.08);
-}
-
-.bench-primary-btn:active:not(:disabled) {
-  transform: translateY(0);
-}
-
-.bench-primary-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* Spin the Pile Wheel */
-.wheel-filters {
-  gap: 6px;
-}
-
-.wheel-filters .chip {
-  padding: 5px 10px;
-  font-size: 0.78rem;
-  min-height: 30px;
-}
-
-.wheel-stage {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 6px 0;
-}
-
-#wheel-canvas {
-  display: block;
-  width: 100%;
-  max-width: 340px;
-  height: auto;
-  aspect-ratio: 1 / 1;
-}
-
-.wheel-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-
-.wheel-pool-meta {
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--ink-muted);
-}
-
-.wheel-result {
-  padding: 13px 15px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: rgba(24, 21, 18, 0.82);
-}
-
-.wheel-result.has-pick {
-  border-color: rgba(224, 130, 47, 0.52);
-  box-shadow: inset 3px 0 0 #e0822f;
-}
-
-.wheel-result-hint {
-  margin: 0;
-  font-size: 0.84rem;
-  color: var(--ink-muted);
-  text-align: center;
-}
-
-.wheel-pick-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-
-.wheel-pick-army {
-  font-size: 0.75rem;
-  color: var(--ink-muted);
-}
-
-.wheel-pick-unit {
-  margin: 2px 0 0;
-  font-family: var(--font-display);
-  font-size: 1.08rem;
-  color: var(--ink);
-}
-
-.wheel-pick-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-  margin-bottom: 10px;
-}
-
-/* Forge Session Coach */
-.forge-select {
-  width: 100%;
-  height: 38px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-elevated);
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 0.86rem;
-}
-
-.forge-select:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-
-.forge-presets-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.forge-presets-row .chip {
-  padding: 5px 10px;
-  font-size: 0.78rem;
-  min-height: 30px;
-}
-
-.forge-custom-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  font-size: 0.78rem;
-  color: var(--ink-secondary);
-}
-
-.forge-custom-input {
-  width: 54px;
-  padding: 3px 6px;
-  border-radius: 4px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  text-align: right;
-}
-
-.forge-timer-layout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 18px 22px;
-  padding: 10px 0 4px;
-}
-
-.forge-ring-wrap {
-  position: relative;
-  width: 176px;
-  height: 176px;
-  flex-shrink: 0;
-}
-
-.forge-ring-svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-
-.forge-ring-track {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.09);
-  stroke-width: 10;
-}
-
-.forge-ring-progress {
-  fill: none;
-  stroke: #e0822f;
-  stroke-width: 10;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 280ms linear, stroke 200ms var(--ease);
-  filter: drop-shadow(0 0 6px rgba(224, 130, 47, 0.5));
-}
-
-.forge-ring-wrap.is-running .forge-ring-progress {
-  animation: forge-pulse 2.2s ease-in-out infinite;
-}
-
-.forge-ring-wrap.is-done .forge-ring-progress {
-  stroke: var(--state-painted);
-  filter: drop-shadow(0 0 8px rgba(62, 165, 109, 0.55));
-}
-
-@keyframes forge-pulse {
-  0%, 100% { filter: drop-shadow(0 0 5px rgba(224, 130, 47, 0.45)); }
-  50% { filter: drop-shadow(0 0 13px rgba(245, 168, 86, 0.85)); }
-}
-
-.forge-ring-center {
-  position: absolute;
-  inset: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  pointer-events: none;
-}
-
-.forge-time-display {
-  font-family: var(--font-mono);
-  font-size: 1.95rem;
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.forge-unit-label {
-  margin-top: 4px;
-  font-size: 0.72rem;
-  color: var(--ink-muted);
-  max-width: 126px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.forge-timer-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 160px;
-}
-
-.forge-done-btn {
-  border-color: rgba(62, 165, 109, 0.45);
-  color: #8ee0b0;
-}
-
-.forge-done-btn:hover {
-  background: rgba(62, 165, 109, 0.16);
-  color: #b7f0ce;
-}
-
-/* 8-Stage Batch Pipeline */
-.forge-pipeline {
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.forge-pipeline-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.forge-pipeline-head .filter-label {
-  margin-bottom: 0;
-}
-
-.forge-pipeline-progress {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  color: var(--accent);
-}
-
-.pipe-grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.pipe-item {
-  margin: 0;
-}
-
-.pipe-label {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 9px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  cursor: pointer;
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-  transition: border-color 140ms var(--ease), background-color 140ms var(--ease);
-}
-
-.pipe-label:hover {
-  border-color: var(--accent-mid);
-  color: var(--ink);
-}
-
-.pipe-label input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-
-.pipe-box {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  border: 1.5px solid var(--border-strong);
-  background: var(--bg);
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pipe-box::after {
-  content: "";
-  width: 4px;
-  height: 8px;
-  border: solid #08180f;
-  border-width: 0 2px 2px 0;
-  transform: translate(0, -1px) rotate(45deg);
-  opacity: 0;
-}
-
-.pipe-label input:checked + .pipe-box {
-  background: var(--state-painted);
-  border-color: var(--state-painted);
-}
-
-.pipe-label input:checked + .pipe-box::after {
-  opacity: 1;
-}
-
-.pipe-label input:focus-visible + .pipe-box {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.pipe-item.is-done .pipe-label {
-  border-color: rgba(62, 165, 109, 0.35);
-  background: rgba(62, 165, 109, 0.08);
-  color: var(--ink);
-}
-
-.pipe-item.is-done .pipe-text {
-  text-decoration: line-through;
-  opacity: 0.78;
-}
-
-.pipe-num {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: var(--ink-muted);
-}
-
-/* Streak & Session Log */
-.forge-streak-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.forge-streak-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-}
-
-.streak-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(224, 130, 47, 0.16);
-  border: 1px solid rgba(224, 130, 47, 0.45);
-  color: #f3b579;
-  font-weight: 600;
-  font-size: 0.76rem;
-}
-
-.streak-stat b {
-  font-family: var(--font-mono);
-  color: var(--ink);
-}
-
-.forge-log-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.forge-log-list:empty {
-  display: none;
-}
-
-.forge-log-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid var(--border);
-  font-size: 0.77rem;
-  color: var(--ink-secondary);
-}
-
-.forge-log-item strong {
-  color: var(--ink);
-}
-
-.forge-log-meta {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-
-/* ---------- Paint Recipe Studio Cards ---------- */
-
-.bench-recipes {
-  margin-top: 20px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
-}
-
-.bench-recipes-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px 16px;
-  margin-bottom: 14px;
-}
-
-.army-recipes {
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--accent-mid);
-  background: rgba(12, 14, 18, 0.62);
-}
-
-.army-recipes-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.army-recipes-kicker {
-  font-family: var(--font-display);
-  font-size: 0.86rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: var(--accent);
-}
-
-.army-recipes-meta {
-  font-size: 0.75rem;
-  color: var(--ink-muted);
-}
-
-.recipe-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
-  gap: 12px;
-}
-
-.recipe-card {
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: rgba(16, 19, 24, 0.9);
-  overflow: hidden;
-  transition: border-color 150ms var(--ease);
-}
-
-.recipe-card[open] {
-  border-color: var(--accent-mid);
-}
-
-.recipe-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-}
-
-.recipe-summary::-webkit-details-marker {
-  display: none;
-}
-
-.recipe-summary:hover {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.recipe-head-left {
-  min-width: 0;
-}
-
-.recipe-army-tag {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.recipe-title {
-  margin: 2px 0 0;
-  font-size: 0.94rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.recipe-head-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.rc-mini-strip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.rc-mini-swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--sw);
-  border: 1.5px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-}
-
-.recipe-caret {
-  display: inline-flex;
-  color: var(--ink-muted);
-  transition: transform 180ms var(--ease);
-}
-
-.recipe-card[open] .recipe-caret {
-  transform: rotate(180deg);
-}
-
-.recipe-body {
-  padding: 0 14px 14px;
-  border-top: 1px solid var(--border);
-}
-
-.recipe-summary-text {
-  margin: 10px 0;
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-}
-
-.recipe-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.rc-step-label {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  padding: 7px 9px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  cursor: pointer;
-}
-
-.rc-step-label:hover {
-  border-color: var(--border-strong);
-}
-
-.rc-step-label input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-
-.rc-check-box {
-  margin-top: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  border: 1.5px solid var(--border-strong);
-  background: var(--bg);
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.rc-check-box::after {
-  content: "";
-  width: 4px;
-  height: 8px;
-  border: solid #08180f;
-  border-width: 0 2px 2px 0;
-  transform: translate(0, -1px) rotate(45deg);
-  opacity: 0;
-}
-
-.rc-step-label input:checked + .rc-check-box {
-  background: var(--state-painted);
-  border-color: var(--state-painted);
-}
-
-.rc-step-label input:checked + .rc-check-box::after {
-  opacity: 1;
-}
-
-.rc-step.is-checked .rc-paint {
-  text-decoration: line-through;
-  opacity: 0.65;
-}
-
-.rc-swatch {
-  margin-top: 1px;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--sw);
-  border: 1.5px solid rgba(255, 255, 255, 0.34);
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25), 0 1px 4px rgba(0, 0, 0, 0.45);
-  flex-shrink: 0;
-}
-
-.rc-step-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.rc-step-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.rc-stage {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--accent);
-}
-
-.rc-paint {
-  font-size: 0.83rem;
-  color: var(--ink);
-}
-
-.rc-hex {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: var(--ink-muted);
-}
-
-.rc-note {
-  font-size: 0.75rem;
-  color: var(--ink-muted);
-}
-
-.recipe-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.rc-progress {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--ink-muted);
-}
-
-.rc-copy-btn {
-  height: 30px;
-  padding: 0 10px;
-  font-size: 0.76rem;
-}
-
-@media (max-width: 920px) {
-  .bench-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 600px) {
-  .bench-panel {
-    padding: 16px 14px;
-  }
-
-  .bench-card {
-    padding: 14px;
-  }
-
-  .pipe-grid,
-  .recipe-grid {
-    grid-template-columns: 1fr;
-  }
-}
-"""
-
-HOBBY_JS = r"""/* Pile of Potential: Tonight's Hobby Picker, build plan countdown and tick boxes,
-   priority card countdowns and the Collection Timeline.
-   Generated by summarize.py (HOBBY_JS); edit it there. */
-(function (root) {
-  "use strict";
-
-  var DAY_MS = 86400000;
-  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  var STAGE = { "Unbuilt": 0, "Not set": 0, "Built": 1, "Primed": 2, "Painted": 3 };
-  var STEP_TARGET = { Build: 1, Prime: 2, Paint: 3 };
-  var STEP_BONUS = { Check: 20, Paint: 18, Prime: 12, Build: 6 };
-  var STEP_COLOR = {
-    Build: "var(--state-built)",
-    Prime: "var(--state-primed)",
-    Paint: "var(--state-painted)",
-    Check: "var(--state-not-set)"
-  };
-
-  // ------------------------------------------------------------ dates and pace
-
-  function parseDate(iso) {
-    var p = String(iso).split("-");
-    return new Date(+p[0], +p[1] - 1, +p[2]);
-  }
-
-  function startOfDay(d) {
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  }
-
-  function isoDate(d) {
-    var m = d.getMonth() + 1;
-    var day = d.getDate();
-    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
-  }
-
-  function niceDate(iso) {
-    var d = parseDate(iso);
-    return MONTHS[d.getMonth()] + " " + d.getDate();
-  }
-
-  function round1(x) {
-    return Math.floor(x * 10 + 0.5) / 10;
-  }
-
-  function daysUntil(iso, now) {
-    return Math.round((parseDate(iso) - startOfDay(now || new Date())) / DAY_MS);
-  }
-
-  // Same sums as pace() in summarize.py.
-  function pace(modelsLeft, minutesLeft, targetIso, now) {
-    var days = daysUntil(targetIso, now);
-    var out = {
-      days: days,
-      weeks: round1(Math.max(days, 0) / 7),
-      modelsPerWeek: null,
-      hoursPerWeek: null,
-      hoursLeft: round1(minutesLeft / 60)
-    };
-    if (days > 0) {
-      var weeks = days / 7;
-      out.modelsPerWeek = round1(modelsLeft / weeks);
-      out.hoursPerWeek = round1(minutesLeft / 60 / weeks);
-    }
-    return out;
-  }
-
-  function countdownParts(deadline, now) {
-    var ms = Math.max(0, deadline - now);
-    var s = Math.floor(ms / 1000);
-    return {
-      done: ms <= 0,
-      days: Math.floor(s / 86400),
-      hours: Math.floor((s % 86400) / 3600),
-      minutes: Math.floor((s % 3600) / 60),
-      seconds: s % 60
-    };
-  }
-
-  function pad(n) {
-    return (n < 10 ? "0" : "") + n;
-  }
-
-  function plural(n, one, many) {
-    return n === 1 ? one : many || one + "s";
-  }
-
-  function duration(min) {
-    return min >= 90 ? round1(min / 60) + " h" : Math.round(min) + " min";
-  }
-
-  // ------------------------------------------------------------ hobby picker logic
-
-  function coversUnit(week, id) {
-    if (week.all) return true;
-    if (week.units.length) return week.units.indexOf(id) !== -1;
-    return week.steps.length > 0;
-  }
-
-  // Which units are on this week's plan, and which are behind a week that's over.
-  function planContext(data, now) {
-    var today = isoDate(startOfDay(now || new Date()));
-    var ctx = { thisWeek: {}, overdue: {} };
-    (data.plans || []).forEach(function (plan) {
-      var last = {};
-      plan.weeks.forEach(function (w) {
-        var current = w.start <= today && today <= w.end;
-        plan.units.forEach(function (id) {
-          if (!coversUnit(w, id)) return;
-          if (current) ctx.thisWeek[id] = { plan: plan, week: w };
-          w.steps.forEach(function (s) {
-            (last[id] = last[id] || {})[s] = w;
-          });
-        });
-      });
-      Object.keys(last).forEach(function (id) {
-        ["Build", "Prime", "Paint"].forEach(function (s) {
-          var w = last[id][s];
-          if (w && w.end < today) (ctx.overdue[id] = ctx.overdue[id] || []).push({ plan: plan, week: w, step: s });
-        });
-      });
-    });
-    return ctx;
-  }
-
-  function scoreUnit(u, focus, cap, ctx) {
-    var s = STEP_BONUS[u.step] || 0;
-    var tags = [];
-    if (u.prio) {
-      s += Math.max(10, 45 - 5 * (u.prio - 1));
-      tags.push(["prio", "\u2605 Priority #" + u.prio]);
-    }
-    var tw = ctx.thisWeek[u.id] || null;
-    if (tw && (!tw.week.steps.length || tw.week.steps.indexOf(u.step) !== -1)) {
-      s += 45;
-      tags.push(["plan", "On this week's plan"]);
-    } else {
-      tw = null;
-    }
-    var late = (ctx.overdue[u.id] || []).filter(function (o) {
-      return STAGE[u.state] < STEP_TARGET[o.step];
-    })[0] || null;
-    if (late) {
-      s += 35;
-      tags.push(["late", "Catch-up \u00b7 planned " + late.step.toLowerCase() + " by " + niceDate(late.week.end)]);
-    }
-    if (u.main) {
-      s += 12;
-      tags.push(["main", "Main army"]);
-    }
-    if (u.started) {
-      s += 8;
-      tags.push(["started", "Already started"]);
-    }
-    var fits = u.stepMin <= cap;
-    if (fits) {
-      s += 10;
-      tags.push(["fit", u.step === "Check" ? "Ten-minute job" : "Whole step fits tonight"]);
-    }
-    if (focus === "build" && u.models <= 10) s += 4;
-    if (focus === "prime") s += Math.min(u.models * u.scale, 10);
-    if (focus === "paint") {
-      if (u.models >= 3 && u.models <= 10) {
-        s += 10;
-        tags.push(["batch", "Good batch size"]);
-      }
-      if (u.scale >= 4 && cap <= 30) s -= 10;
-    }
-    if (focus === "quick") s += Math.min(u.models * u.scale, 12) + 10;
-    return { score: s, tags: tags, thisWeek: tw, late: late, fits: fits };
-  }
-
-  var FOCUS = {
-    smart: function () { return true; },
-    priority: function (u) { return !!u.prio; },
-    build: function (u) { return u.step === "Build"; },
-    prime: function (u) { return u.step === "Prime"; },
-    paint: function (u) { return u.step === "Paint"; },
-    quick: function (u, cap) { return u.stepMin <= cap; }
-  };
-
-  // Deterministic: the same inventory, focus, time and day always give the same order.
-  function rank(data, focus, cap, now) {
-    var ctx = planContext(data, now);
-    var test = FOCUS[focus] || FOCUS.smart;
-    var pool = data.units.filter(function (u) { return test(u, cap); });
-    var fallback = false;
-    if (!pool.length) {
-      pool = data.units.slice();
-      fallback = true;
-      focus = "smart";
-    }
-    var picks = pool.map(function (u) {
-      var r = scoreUnit(u, focus, cap, ctx);
-      r.unit = u;
-      return r;
-    });
-    picks.sort(function (a, b) {
-      return b.score - a.score ||
-        a.unit.stepMin - b.unit.stepMin ||
-        (a.unit.unit < b.unit.unit ? -1 : a.unit.unit > b.unit.unit ? 1 : 0) ||
-        (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0);
-    });
-    return { picks: picks, fallback: fallback, ctx: ctx };
-  }
-
-  // A concrete job that fits the session.
-  function sessionPlan(u, cap, minutes) {
-    var name = u.unit;
-    var one = u.models === 1;
-    if (u.step === "Check") {
-      return { text: "Find " + name + " on the shelf and set their state in inventory.csv.", minutes: minutes.check };
-    }
-    if (u.step === "Build") {
-      var per = minutes.Build * u.scale;
-      var n = Math.min(u.models, Math.floor(cap / per));
-      if (n < 1) {
-        return { text: "Get " + name + " started: clip and clean the parts, then dry-fit the main sub-assemblies.", minutes: cap };
-      }
-      if (n >= u.models) {
-        return { text: "Clip, clean and build " + (one ? name : "all " + u.models + " " + name) + ".", minutes: u.models * per };
-      }
-      return { text: "Clip, clean and build " + n + " of the " + u.models + " " + name + ".", minutes: n * per };
-    }
-    if (u.step === "Prime") {
-      var perP = minutes.Prime * u.scale;
-      var nP = Math.min(u.models, Math.floor((cap - minutes.primeSetup) / perP));
-      if (nP >= u.models) {
-        return {
-          text: "Prime " + (one ? name : "all " + u.models + " " + name) + ", then let the primer cure overnight.",
-          minutes: minutes.primeSetup + u.models * perP
-        };
-      }
-      nP = Math.max(nP, 1);
-      return {
-        text: "Prime " + nP + " of the " + u.models + " " + name + " and save the rest for another night.",
-        minutes: minutes.primeSetup + nP * perP
-      };
-    }
-    if (one || u.scale >= 4) {
-      var big = cap <= 30 ? "Block in one base colour on " : cap <= 60 ? "Base colours on one section of " : "Base colours across all of ";
-      return { text: big + name + ".", minutes: cap };
-    }
-    var batch = Math.min(u.models, cap <= 30 ? 5 : 3);
-    var verb = cap <= 30 ? "Block in one base colour across " : cap <= 60 ? "Base colours on a batch of " : "Take a batch of ";
-    return { text: verb + batch + " " + name + (cap > 60 ? " from base colours through shade" : "") + ".", minutes: cap };
-  }
-
-  // ------------------------------------------------------------ page helpers
-
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
-
-  function load(key) {
-    try {
-      return JSON.parse(root.localStorage.getItem(key) || "null");
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function save(key, value) {
-    try {
-      root.localStorage.setItem(key, JSON.stringify(value));
-    } catch (e) {
-      /* private mode or file:// without storage */
-    }
-  }
-
-  function readJSON(id) {
-    var el = document.getElementById(id);
-    if (!el) return null;
-    try {
-      return JSON.parse(el.textContent);
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function setAll(selector, text, html) {
-    document.querySelectorAll(selector).forEach(function (el) {
-      if (html) el.innerHTML = text;
-      else el.textContent = text;
-    });
-  }
-
-  // Open an army on the home page with app.js's own controls, then light up the unit's rows.
-  function jumpToArmy(armyId, unitName) {
-    var sec = document.getElementById(armyId);
-    if (!sec) return false;
-    var reset = document.getElementById("reset-filters");
-    if (reset) reset.click();
-    var chip = document.querySelector('.army-group-chips button[data-v="' + armyId + '"]') ||
-      document.querySelector('[data-filter="army"] button[data-v="' + armyId + '"]');
-    if (chip && chip.getAttribute("aria-pressed") !== "true") chip.click();
-    sec.classList.remove("collapsed");
-    sec.scrollIntoView({ behavior: "smooth", block: "start" });
-    sec.classList.add("section-flash");
-    setTimeout(function () { sec.classList.remove("section-flash"); }, 2400);
-    var want = String(unitName || "").trim().toLowerCase();
-    sec.querySelectorAll("tbody tr").forEach(function (tr) {
-      var cell = tr.querySelector(".unit-cell");
-      var text = cell && cell.firstChild ? String(cell.firstChild.textContent).trim().toLowerCase() : "";
-      if (text === want) {
-        tr.classList.remove("row-flash");
-        void tr.offsetWidth;
-        tr.classList.add("row-flash");
-      }
-    });
-    return true;
-  }
-
-  // ------------------------------------------------------------ Tonight's Hobby Picker
-
-  function initPicker() {
-    var data = readJSON("hobby-data");
-    var out = document.getElementById("picker-result");
-    if (!data || !out) return;
-    var saved = load("pop-picker") || {};
-    var st = {
-      cap: [30, 60, 120].indexOf(+saved.cap) !== -1 ? +saved.cap : 60,
-      focus: FOCUS[saved.focus] ? saved.focus : "smart",
-      index: 0
-    };
-    var timeBtns = [].slice.call(document.querySelectorAll("[data-pick-time]"));
-    var focusBtns = [].slice.call(document.querySelectorAll("[data-pick-focus]"));
-
-    function planHref(name) {
-      var p = (data.plans || []).filter(function (x) { return x.name === name; })[0];
-      return p ? p.href : "";
-    }
-
-    function sync() {
-      timeBtns.forEach(function (b) {
-        b.setAttribute("aria-pressed", +b.getAttribute("data-pick-time") === st.cap ? "true" : "false");
-      });
-      focusBtns.forEach(function (b) {
-        b.setAttribute("aria-pressed", b.getAttribute("data-pick-focus") === st.focus ? "true" : "false");
-      });
-    }
-
-    function render() {
-      var res = rank(data, st.focus, st.cap, new Date());
-      var picks = res.picks;
-      if (!picks.length) {
-        out.innerHTML = '<p class="picker-empty">Everything is painted. Time for a new box!</p>';
-        return;
-      }
-      st.index = ((st.index % picks.length) + picks.length) % picks.length;
-      var p = picks[st.index];
-      var u = p.unit;
-      var job = sessionPlan(u, st.cap, data.minutes);
-      var where = [u.army, u.system].concat(u.spearhead ? [u.spearhead + " Spearhead"] : []).join(" \u00b7 ");
-      var tags = p.tags.map(function (t) {
-        return '<span class="pick-tag tag-' + t[0] + '">' + esc(t[1]) + "</span>";
-      }).join("");
-      var week = "";
-      if (p.thisWeek) {
-        week = '<p class="pick-week"><strong>This week\'s plan:</strong> ' + esc(p.thisWeek.week.text) +
-          (p.thisWeek.week.doneBy ? " \u2192 " + esc(p.thisWeek.week.doneBy) : "") + "</p>";
-      } else if (p.late) {
-        week = '<p class="pick-week"><strong>Planned for the week of ' + niceDate(p.late.week.start) + ":</strong> " +
-          esc(p.late.week.text) + "</p>";
-      }
-      var jumpHref = document.getElementById(u.armyId) ? "#" + u.armyId : u.sysHref;
-      var plan = u.plan && planHref(u.plan)
-        ? '<a class="pick-link" href="' + esc(planHref(u.plan)) + '">Build plan \u2192</a>' : "";
-      var card =
-        (res.fallback ? '<p class="picker-note">Nothing left for that focus, so here are Smart Picks instead.</p>' : "") +
-        '<article class="pick-card">' +
-        '<div class="pick-top"><div><div class="pick-army">' + esc(where) + "</div>" +
-        '<h3 class="pick-unit">' + esc(u.unit) + "</h3></div>" +
-        '<span class="pick-step" style="--c:' + STEP_COLOR[u.step] + '">' + esc(u.step) + "</span></div>" +
-        (tags ? '<div class="pick-tags">' + tags + "</div>" : "") +
-        '<p class="pick-plan">' + esc(job.text) + "</p>" +
-        '<div class="pick-facts">' +
-        "<span><b>" + u.models + "</b> " + plural(u.models, "model") + "</span>" +
-        '<span class="state-pill" style="--c:' + data.states[u.state] + '">' + esc(u.state) + "</span>" +
-        "<span>Still to do: " + esc(u.stepsLeft.join(" \u2192 ") || "check state") + "</span>" +
-        "<span>\u2248 <b>" + duration(job.minutes) + "</b> tonight \u00b7 \u2248 " + duration(u.leftMin) + " to finish the unit</span>" +
-        "</div>" + week +
-        '<div class="pick-actions">' +
-        '<a class="pick-jump" href="' + esc(jumpHref) + '" data-pick-jump="' + esc(u.armyId) + '" data-pick-unit="' +
-        esc(u.unit) + '">Jump to ' + esc(u.army) + " \u2192</a>" + plan +
-        '<button type="button" class="toggle-btn" data-pick-bench="' + esc(u.id) + '">🔥 Load in Forge Timer</button>' +
-        '<button type="button" class="toggle-btn pick-next" data-pick-next>\u21bb Shuffle \u00b7 next idea</button>' +
-        "</div></article>";
-      var alts = [];
-      for (var k = 1; k <= 3 && k < picks.length; k++) {
-        var j = (st.index + k) % picks.length;
-        var a = picks[j].unit;
-        alts.push(
-          '<button type="button" class="pick-alt" data-pick-alt="' + j + '"><strong>' + esc(a.unit) + "</strong>" +
-          "<span>" + esc(a.step + " \u00b7 " + a.models + " " + plural(a.models, "model") + " \u00b7 " + a.army) + "</span></button>"
-        );
-      }
-      var side = '<div class="pick-side">' +
-        (alts.length ? '<span class="filter-label">Also good tonight</span>' + alts.join("") : "") +
-        '<span class="pick-counter">Idea ' + (st.index + 1) + " of " + picks.length + "</span></div>";
-      out.innerHTML = card + side;
-    }
-
-    function choose(changes) {
-      Object.keys(changes).forEach(function (k) { st[k] = changes[k]; });
-      st.index = 0;
-      save("pop-picker", { cap: st.cap, focus: st.focus });
-      sync();
-      render();
-    }
-
-    timeBtns.forEach(function (b) {
-      b.addEventListener("click", function () { choose({ cap: +b.getAttribute("data-pick-time") }); });
-    });
-    focusBtns.forEach(function (b) {
-      b.addEventListener("click", function () { choose({ focus: b.getAttribute("data-pick-focus") }); });
-    });
-    out.addEventListener("click", function (e) {
-      var next = e.target.closest("[data-pick-next]");
-      var alt = e.target.closest("[data-pick-alt]");
-      var jump = e.target.closest("[data-pick-jump]");
-      var benchBtn = e.target.closest("[data-pick-bench]");
-      if (next) {
-        st.index += 1;
-        render();
-      } else if (alt) {
-        st.index = +alt.getAttribute("data-pick-alt");
-        render();
-      } else if (benchBtn && typeof root.__loadBenchUnit === "function") {
-        root.__loadBenchUnit(benchBtn.getAttribute("data-pick-bench"), true);
-      } else if (jump && jumpToArmy(jump.getAttribute("data-pick-jump"), jump.getAttribute("data-pick-unit"))) {
-        e.preventDefault();
-      }
-    });
-    sync();
-    render();
-  }
-
-  // ------------------------------------------------------------ build plan page
-
-  function initPlan() {
-    var d = readJSON("plan-data");
-    if (!d) return;
-    var deadlines = { target: new Date(parseDate(d.target).getTime() + DAY_MS) };
-    if (d.event) deadlines.event = parseDate(d.event);
-
-    function tickClock() {
-      var now = new Date();
-      Object.keys(deadlines).forEach(function (k) {
-        var c = countdownParts(deadlines[k], now);
-        setAll('[data-cd-days="' + k + '"]', String(c.days));
-        setAll('[data-cd-clock="' + k + '"]', c.done
-          ? (k === "event" ? "It's here. Have a great event!" : "Finish line reached")
-          : round1(c.days / 7) + " weeks \u00b7 " + pad(c.hours) + "h " + pad(c.minutes) + "m " + pad(c.seconds) + "s");
-      });
-    }
-    tickClock();
-    setInterval(tickClock, 1000);
-
-    var now = new Date();
-    var p = pace(d.modelsLeft, d.minutesLeft, d.target, now);
-    setAll('[data-pace="models"]', p.modelsPerWeek === null ? "\u2014" : p.modelsPerWeek.toFixed(1));
-    setAll('[data-pace="hours"]', p.hoursPerWeek === null ? "\u2014" : p.hoursPerWeek.toFixed(1));
-
-    var verdict = document.querySelector("[data-pace-verdict]");
-    if (verdict) {
-      var cap = d.capacityHours;
-      var cls = "good";
-      var text;
-      if (!d.modelsLeft) text = "Everything is painted. Enjoy the event!";
-      else if (p.days <= 0) { cls = "bad"; text = "Finish-by date has passed: use the buffer week"; }
-      else if (cap && p.hoursPerWeek <= cap) text = "On pace: the plan's " + cap + " h a week covers it";
-      else if (cap && p.hoursPerWeek <= cap * 1.5) { cls = "warn"; text = "A little above the plan's " + cap + " h a week: add a short session now and then"; }
-      else if (cap) { cls = "bad"; text = "Behind: about " + p.hoursPerWeek + " h a week needed against " + cap + " planned"; }
-      else { cls = p.hoursPerWeek <= 3 ? "good" : p.hoursPerWeek <= 6 ? "warn" : "bad"; text = "About " + p.hoursPerWeek + " h of hobby a week"; }
-      verdict.className = "cd-verdict " + cls;
-      verdict.textContent = text;
-      verdict.hidden = false;
-    }
-
-    var today = isoDate(startOfDay(now));
-    var current = (d.weeks || []).filter(function (w) { return w.start <= today && today <= w.end; })[0];
-    var weekEl = document.querySelector("[data-this-week]");
-    if (weekEl && current) {
-      weekEl.innerHTML = "<strong>This week (" + niceDate(current.start) + "):</strong> " + esc(current.text) +
-        (current.doneBy ? " \u2192 " + esc(current.doneBy) : "");
-      weekEl.hidden = false;
-    }
-
-    var ticks = load(d.storageKey) || {};
-    var boxes = [].slice.call(document.querySelectorAll("input[data-plan-tick]"));
-    function paintTicks() {
-      var w = 0, wt = 0, c = 0, ct = 0;
-      boxes.forEach(function (b) {
-        var key = b.getAttribute("data-plan-tick");
-        var on = !!ticks[key];
-        b.checked = on;
-        var row = b.closest("tr, li");
-        if (row) row.classList.toggle("is-ticked", on);
-        if (key.charAt(0) === "w") { wt++; if (on) w++; } else { ct++; if (on) c++; }
-      });
-      setAll("[data-tick-summary]", w + " of " + wt + " weeks ticked" + (ct ? " \u00b7 " + c + " of " + ct + " checkpoints" : ""));
-    }
-    boxes.forEach(function (b) {
-      b.addEventListener("change", function () {
-        var key = b.getAttribute("data-plan-tick");
-        if (b.checked) ticks[key] = isoDate(new Date());
-        else delete ticks[key];
-        save(d.storageKey, ticks);
-        paintTicks();
-      });
-    });
-    paintTicks();
-  }
-
-  // ------------------------------------------------------------ priority cards
-
-  function initPrioCountdowns() {
-    var now = new Date();
-    document.querySelectorAll(".prio-countdown[data-event-date]").forEach(function (el) {
-      var label = el.getAttribute("data-event-label");
-      var left = +el.getAttribute("data-models-left");
-      var target = el.getAttribute("data-target-date");
-      var ev = countdownParts(parseDate(el.getAttribute("data-event-date")), now);
-      var p = pace(left, +el.getAttribute("data-minutes-left"), target, now);
-      var bits = [ev.done ? esc(label) + " is here" : "<b>" + ev.days + "</b> " + plural(ev.days, "day") + " to " + esc(label)];
-      if (left && p.modelsPerWeek !== null) bits.push("<b>" + p.modelsPerWeek + "</b> models a week to finish by " + niceDate(target));
-      var key = el.getAttribute("data-plan-key");
-      if (key) {
-        var t = load(key) || {};
-        var n = Object.keys(t).filter(function (k) { return k.charAt(0) === "w"; }).length;
-        bits.push("<b>" + n + "/" + el.getAttribute("data-plan-weeks") + "</b> weeks ticked");
-      }
-      var txt = el.querySelector(".pc-text");
-      if (txt) txt.innerHTML = bits.join(" \u00b7 ");
-    });
-  }
-
-  // ------------------------------------------------------------ Collection Timeline
-
-  function initTimeline() {
-    var svg = document.querySelector(".timeline-svg");
-    if (!svg) return;
-    var snaps = readJSON("timeline-data") || [];
-    var readout = document.getElementById("timeline-readout");
-    var modeBtns = [].slice.call(document.querySelectorAll("[data-tl-mode]"));
-    modeBtns.forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        svg.setAttribute("data-mode", btn.getAttribute("data-tl-mode"));
-        modeBtns.forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
-      });
-    });
-    function show(col) {
-      var s = snaps[+col.getAttribute("data-i")];
-      if (!s || !readout) return;
-      svg.querySelectorAll(".tl-col.is-active").forEach(function (c) { c.classList.remove("is-active"); });
-      col.classList.add("is-active");
-      var parts = ["Painted", "Primed", "Built", "Unbuilt", "Not set"].filter(function (k) { return s.counts[k]; })
-        .map(function (k) { return s.counts[k] + " " + k.toLowerCase(); });
-      var pct = s.total ? Math.round((100 * (s.counts.Painted || 0)) / s.total) : 0;
-      readout.textContent = s.when + (s.rev ? " \u00b7 " + s.rev : "") + " \u00b7 " + s.subject + " \u2014 " +
-        s.total + " models (" + pct + "% painted): " + parts.join(", ");
-    }
-    svg.querySelectorAll(".tl-col").forEach(function (col) {
-      ["mouseenter", "focus", "click"].forEach(function (ev) {
-        col.addEventListener(ev, function () { show(col); });
-      });
-    });
-  }
-
-  // ------------------------------------------------------------ Interactive Hobby Bench
-
-  var WHEEL_PALETTE = [
-    "#8f4124", "#273545", "#a36c26", "#2c463c",
-    "#6b2b30", "#3a344c", "#8c5723", "#253e4a",
-    "#7c3426", "#314232", "#99652c", "#342d40"
-  ];
-
-  function filterWheelUnits(units, filterKey) {
-    var list = units || [];
-    if (filterKey === "fyrd") {
-      return list.filter(function (u) {
-        return u.spearhead === "Magmic Fyrd" || u.plan === "magmic-fyrd";
-      });
-    }
-    if (filterKey === "quick") {
-      return list.filter(function (u) { return u.models <= 3; });
-    }
-    if (filterKey === "ready") {
-      return list.filter(function (u) { return u.state === "Built" || u.state === "Primed"; });
-    }
-    return list.slice();
-  }
-
-  function formatTimer(totalSeconds) {
-    var s = Math.max(0, Math.round(totalSeconds));
-    var mins = Math.floor(s / 60);
-    var secs = s % 60;
-    return pad(mins) + ":" + pad(secs);
-  }
-
-  function prevDay(d) {
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
-  }
-
-  function computeStreak(sessions, now) {
-    if (!sessions || !sessions.length) return 0;
-    var days = {};
-    sessions.forEach(function (entry) {
-      if (entry && entry.date) days[entry.date] = true;
-    });
-    var today = startOfDay(now || new Date());
-    var cursor = today;
-    if (!days[isoDate(cursor)]) {
-      cursor = prevDay(today);
-      if (!days[isoDate(cursor)]) return 0;
-    }
-    var streak = 0;
-    while (days[isoDate(cursor)]) {
-      streak += 1;
-      cursor = prevDay(cursor);
-    }
-    return streak;
-  }
-
-  function createForgeAudio() {
-    var ctx = null;
-    var enabled = false;
-
-    function ensure() {
-      if (!enabled) return null;
-      try {
-        var Ctor = root.AudioContext || root.webkitAudioContext;
-        if (!Ctor) return null;
-        if (!ctx) ctx = new Ctor();
-        if ((ctx.state === "suspended" || ctx.state === "interrupted") && typeof ctx.resume === "function") {
-          var p = ctx.resume();
-          if (p && typeof p.catch === "function") p.catch(function () {});
-        }
-        return ctx;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    return {
-      isEnabled: function () { return enabled; },
-      toggle: function () {
-        enabled = !enabled;
-        if (enabled) ensure();
-        return enabled;
-      },
-      playTick: function () {
-        var c = ensure();
-        if (!c) return;
-        try {
-          var t = c.currentTime;
-          var osc = c.createOscillator();
-          var g = c.createGain();
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(920, t);
-          osc.frequency.exponentialRampToValueAtTime(280, t + 0.025);
-          g.gain.setValueAtTime(0.08, t);
-          g.gain.exponentialRampToValueAtTime(0.001, t + 0.028);
-          osc.connect(g);
-          g.connect(c.destination);
-          osc.onended = function () { try { osc.disconnect(); g.disconnect(); } catch (e) {} };
-          osc.start(t);
-          osc.stop(t + 0.03);
-        } catch (e) {}
-      },
-      playWin: function () {
-        var c = ensure();
-        if (!c) return;
-        try {
-          var notes = [523.25, 659.25, 783.99];
-          notes.forEach(function (freq, idx) {
-            var t = c.currentTime + idx * 0.07;
-            var osc = c.createOscillator();
-            var g = c.createGain();
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(freq, t);
-            g.gain.setValueAtTime(0.09, t);
-            g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
-            osc.connect(g);
-            g.connect(c.destination);
-            osc.onended = function () { try { osc.disconnect(); g.disconnect(); } catch (e) {} };
-            osc.start(t);
-            osc.stop(t + 0.45);
-          });
-        } catch (e) {}
-      },
-      playChime: function () {
-        var c = ensure();
-        if (!c) return;
-        try {
-          var tones = [440, 659.25, 880];
-          tones.forEach(function (freq, idx) {
-            var t = c.currentTime + idx * 0.05;
-            var osc = c.createOscillator();
-            var g = c.createGain();
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(freq, t);
-            g.gain.setValueAtTime(0.1 / (idx + 1), t);
-            g.gain.exponentialRampToValueAtTime(0.0008, t + 1.1);
-            osc.connect(g);
-            g.connect(c.destination);
-            osc.onended = function () { try { osc.disconnect(); g.disconnect(); } catch (e) {} };
-            osc.start(t);
-            osc.stop(t + 1.15);
-          });
-        } catch (e) {}
-      }
-    };
-  }
-
-  function copyText(text, onDone) {
-    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () {
-        onDone(true);
-      }, function () {
-        fallbackCopy(text, onDone);
-      });
-      return;
-    }
-    fallbackCopy(text, onDone);
-  }
-
-  function fallbackCopy(text, onDone) {
-    try {
-      var ta = document.createElement("textarea");
-      ta.value = text;
-      ta.setAttribute("readonly", "");
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      if (typeof ta.setSelectionRange === "function") ta.setSelectionRange(0, text.length);
-      var ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      onDone(!!ok);
-    } catch (e) {
-      onDone(false);
-    }
-  }
-
-  function initRecipes() {
-    var allBoxes = [].slice.call(document.querySelectorAll("input[data-recipe-step]"));
-    var copyBtns = [].slice.call(document.querySelectorAll("[data-copy-recipe]"));
-    var tabBtns = [].slice.call(document.querySelectorAll("[data-recipe-tab]"));
-    if (!allBoxes.length && !copyBtns.length && !tabBtns.length) return;
-
-    var checked = load("pop-bench-recipes") || {};
-
-    function syncRecipeState() {
-      var countsByRecipe = {};
-      allBoxes.forEach(function (box) {
-        var key = box.getAttribute("data-recipe-step");
-        var on = !!checked[key];
-        box.checked = on;
-        var li = box.closest(".rc-step");
-        if (li) li.classList.toggle("is-checked", on);
-      });
-      document.querySelectorAll(".recipe-card[data-recipe-id]").forEach(function (card) {
-        var rid = card.getAttribute("data-recipe-id");
-        var boxes = card.querySelectorAll("input[data-recipe-step]");
-        var done = 0;
-        boxes.forEach(function (b) { if (b.checked) done += 1; });
-        countsByRecipe[rid] = done + "/" + boxes.length;
-        var prog = card.querySelector("[data-recipe-progress]");
-        if (prog) prog.textContent = done + "/" + boxes.length + " steps";
-      });
-    }
-
-    allBoxes.forEach(function (box) {
-      box.addEventListener("change", function () {
-        var key = box.getAttribute("data-recipe-step");
-        if (box.checked) checked[key] = 1;
-        else delete checked[key];
-        save("pop-bench-recipes", checked);
-        syncRecipeState();
-      });
-    });
-
-    copyBtns.forEach(function (btn) {
-      var orig = btn.textContent;
-      var resetTimer = null;
-      btn.addEventListener("click", function () {
-        var payload = btn.getAttribute("data-copy-recipe") || "";
-        copyText(payload, function (ok) {
-          if (resetTimer) clearTimeout(resetTimer);
-          btn.textContent = ok ? "\u2713 Copied Paint List" : "Copy failed";
-          resetTimer = setTimeout(function () {
-            btn.textContent = orig;
-            resetTimer = null;
-          }, 1800);
-        });
-      });
-    });
-
-    if (tabBtns.length) {
-      var benchWrap = document.getElementById("bench-recipes");
-      function applyRecipeTab(armyKey) {
-        tabBtns.forEach(function (b) {
-          b.setAttribute("aria-pressed", b.getAttribute("data-recipe-tab") === armyKey ? "true" : "false");
-        });
-        if (!benchWrap) return;
-        benchWrap.querySelectorAll(".recipe-card[data-recipe-army]").forEach(function (card) {
-          var match = armyKey === "all" || card.getAttribute("data-recipe-army") === armyKey;
-          card.hidden = !match;
-        });
-      }
-      var initialTab = "all";
-      tabBtns.forEach(function (b) {
-        if (b.getAttribute("aria-pressed") === "true") initialTab = b.getAttribute("data-recipe-tab");
-        b.addEventListener("click", function () {
-          applyRecipeTab(b.getAttribute("data-recipe-tab"));
-        });
-      });
-      applyRecipeTab(initialTab);
-    }
-
-    syncRecipeState();
-  }
-
-  function initBench() {
-    var data = readJSON("bench-data");
-    var benchEl = document.getElementById("hobby-bench");
-    if (!data || !benchEl || !data.units || !data.units.length) return;
-
-    var audio = createForgeAudio();
-    var soundBtn = document.getElementById("wheel-sound-btn");
-    if (soundBtn) {
-      soundBtn.addEventListener("click", function () {
-        var on = audio.toggle();
-        soundBtn.setAttribute("aria-pressed", on ? "true" : "false");
-        soundBtn.textContent = on ? "🔊 Sound On" : "🔇 Sound Off";
-        if (on) audio.playTick();
-      });
-    }
-
-    // ---- Forge Session Timer & 8-Stage Batch Pipeline ----
-    var unitSelect = document.getElementById("forge-unit-select");
-    var customInput = document.getElementById("forge-custom-min");
-    var ringProg = document.getElementById("forge-ring-progress");
-    var ringWrap = ringProg ? ringProg.closest(".forge-ring-wrap") : null;
-    var timeDisplay = document.getElementById("forge-time-display");
-    var unitLabel = document.getElementById("forge-unit-label");
-    var startBtn = document.getElementById("forge-start-btn");
-    var resetBtn = document.getElementById("forge-reset-btn");
-    var completeBtn = document.getElementById("forge-complete-btn");
-    var pipeList = document.getElementById("forge-pipeline-list");
-    var pipeProg = document.getElementById("forge-pipeline-progress");
-    var streakBadge = document.getElementById("forge-streak-badge");
-    var totalMinsEl = document.getElementById("forge-total-mins");
-    var totalSessionsEl = document.getElementById("forge-total-sessions");
-    var logList = document.getElementById("forge-log-list");
-    var logResetBtn = document.getElementById("forge-log-reset");
-    var presetBtns = [].slice.call(benchEl.querySelectorAll("[data-forge-preset]"));
-
-    var CIRC = 2 * Math.PI * 76;
-    var unitMap = {};
-    data.units.forEach(function (u) { unitMap[u.id] = u; });
-
-    var timer = {
-      durationSec: 30 * 60,
-      remainingSec: 30 * 60,
-      running: false,
-      endAt: 0,
-      intervalId: null
-    };
-
-    var pipelineStore = load("pop-bench-pipeline") || {};
-    var logStore = load("pop-bench-log");
-    if (!Array.isArray(logStore)) logStore = [];
-
-    function currentUnit() {
-      var id = unitSelect ? unitSelect.value : "";
-      return unitMap[id] || data.units[0];
-    }
-
-    function updateRingUI() {
-      if (timeDisplay) timeDisplay.textContent = formatTimer(timer.remainingSec);
-      if (ringProg) {
-        var frac = timer.durationSec > 0 ? Math.max(0, Math.min(1, timer.remainingSec / timer.durationSec)) : 0;
-        ringProg.style.strokeDasharray = CIRC.toFixed(2);
-        ringProg.style.strokeDashoffset = timer.remainingSec <= 0 ? "0" : (CIRC * (1 - frac)).toFixed(2);
-      }
-      if (ringWrap) {
-        ringWrap.classList.toggle("is-running", timer.running);
-        ringWrap.classList.toggle("is-done", timer.remainingSec <= 0);
-      }
-      if (unitLabel) {
-        var u = currentUnit();
-        unitLabel.textContent = u ? u.unit : "Ready to forge";
-      }
-      if (startBtn) {
-        startBtn.textContent = timer.running ? "\u23f8 Pause Session" : (timer.remainingSec < timer.durationSec && timer.remainingSec > 0 ? "\u25b6 Resume Session" : "\u25b6 Start Session");
-      }
-    }
-
-    function stopTimer() {
-      timer.running = false;
-      if (timer.intervalId) {
-        clearInterval(timer.intervalId);
-        timer.intervalId = null;
-      }
-      updateRingUI();
-    }
-
-    function setDurationMinutes(mins) {
-      var raw = typeof mins === "string" ? mins.trim() : mins;
-      var parsed = raw === "" || raw === null || raw === undefined ? NaN : Number(raw);
-      var clamped = isFinite(parsed) ? Math.max(1, Math.min(180, Math.round(parsed))) : 30;
-      stopTimer();
-      timer.durationSec = clamped * 60;
-      timer.remainingSec = clamped * 60;
-      if (customInput) customInput.value = String(clamped);
-      presetBtns.forEach(function (b) {
-        b.setAttribute("aria-pressed", +b.getAttribute("data-forge-preset") === clamped ? "true" : "false");
-      });
-      updateRingUI();
-    }
-
-    function renderLogUI() {
-      var totalMins = 0;
-      logStore.forEach(function (s) { totalMins += (+s.minutes || 0); });
-      var streak = computeStreak(logStore, new Date());
-      if (streakBadge) {
-        streakBadge.textContent = streak > 0
-          ? "🔥 " + streak + "-day streak"
-          : "🔥 Ready to ignite";
-      }
-      if (totalMinsEl) {
-        totalMinsEl.textContent = totalMins >= 60
-          ? Math.floor(totalMins / 60) + "h " + (totalMins % 60) + "m"
-          : totalMins + " min";
-      }
-      if (totalSessionsEl) totalSessionsEl.textContent = String(logStore.length);
-      if (logList) {
-        var recent = logStore.slice(-5).reverse();
-        logList.innerHTML = recent.map(function (s) {
-          return '<li class="forge-log-item"><span><strong>' + esc(s.unit) + "</strong> \u00b7 " + esc(s.army) +
-            '</span><span class="forge-log-meta">' + esc(s.minutes + "m \u00b7 " + niceDate(s.date)) + "</span></li>";
-        }).join("");
-      }
-    }
-
-    function logSession(minutesOverride) {
-      var u = currentUnit();
-      var mins = minutesOverride || Math.max(1, Math.round(timer.durationSec / 60));
-      logStore.push({
-        unitId: u ? u.id : "",
-        unit: u ? u.unit : "Hobby Session",
-        army: u ? u.army : "",
-        minutes: mins,
-        date: isoDate(new Date())
-      });
-      if (logStore.length > 100) logStore = logStore.slice(-100);
-      save("pop-bench-log", logStore);
-      renderLogUI();
-    }
-
-    function startTimer() {
-      if (timer.running) return;
-      if (timer.remainingSec <= 0) timer.remainingSec = timer.durationSec;
-      timer.running = true;
-      timer.endAt = Date.now() + timer.remainingSec * 1000;
-      updateRingUI();
-      timer.intervalId = setInterval(function () {
-        var left = Math.ceil((timer.endAt - Date.now()) / 1000);
-        if (left <= 0) {
-          timer.remainingSec = 0;
-          stopTimer();
-          audio.playChime();
-          logSession(Math.max(1, Math.round(timer.durationSec / 60)));
-          return;
-        }
-        timer.remainingSec = left;
-        updateRingUI();
-      }, 250);
-    }
-
-    function renderPipelineUI() {
-      if (!pipeList) return;
-      var u = currentUnit();
-      var key = u ? u.id : "";
-      var unitChecks = pipelineStore[key] || {};
-      var boxes = [].slice.call(pipeList.querySelectorAll("input[data-pipeline-step]"));
-      var done = 0;
-      boxes.forEach(function (box) {
-        var step = box.getAttribute("data-pipeline-step");
-        var on = !!unitChecks[step];
-        box.checked = on;
-        if (on) done += 1;
-        var li = box.closest(".pipe-item");
-        if (li) li.classList.toggle("is-done", on);
-      });
-      if (pipeProg) pipeProg.textContent = done + " / " + boxes.length + " stages";
-    }
-
-    if (pipeList) {
-      pipeList.addEventListener("change", function (e) {
-        var box = e.target.closest("input[data-pipeline-step]");
-        if (!box) return;
-        var u = currentUnit();
-        if (!u) return;
-        var step = box.getAttribute("data-pipeline-step");
-        pipelineStore[u.id] = pipelineStore[u.id] || {};
-        if (box.checked) pipelineStore[u.id][step] = 1;
-        else delete pipelineStore[u.id][step];
-        save("pop-bench-pipeline", pipelineStore);
-        renderPipelineUI();
-      });
-    }
-
-    if (unitSelect) {
-      unitSelect.addEventListener("change", function () {
-        updateRingUI();
-        renderPipelineUI();
-      });
-    }
-
-    presetBtns.forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        setDurationMinutes(+btn.getAttribute("data-forge-preset"));
-      });
-    });
-
-    if (customInput) {
-      customInput.addEventListener("change", function () {
-        setDurationMinutes(customInput.value);
-      });
-    }
-
-    if (startBtn) {
-      startBtn.addEventListener("click", function () {
-        if (timer.running) stopTimer();
-        else startTimer();
-      });
-    }
-
-    if (resetBtn) {
-      resetBtn.addEventListener("click", function () {
-        stopTimer();
-        timer.remainingSec = timer.durationSec;
-        updateRingUI();
-      });
-    }
-
-    if (completeBtn) {
-      completeBtn.addEventListener("click", function () {
-        var elapsedMin = Math.round((timer.durationSec - timer.remainingSec) / 60);
-        var minsToLog = elapsedMin >= 1 ? elapsedMin : Math.max(1, Math.round(timer.durationSec / 60));
-        stopTimer();
-        timer.remainingSec = timer.durationSec;
-        audio.playChime();
-        logSession(minsToLog);
-        updateRingUI();
-      });
-    }
-
-    if (logResetBtn) {
-      var confirmReset = false;
-      var confirmTimer = null;
-      logResetBtn.addEventListener("click", function () {
-        if (!confirmReset) {
-          confirmReset = true;
-          logResetBtn.textContent = "Confirm Reset?";
-          confirmTimer = setTimeout(function () {
-            confirmReset = false;
-            logResetBtn.textContent = "Reset Log";
-          }, 4000);
-          return;
-        }
-        if (confirmTimer) clearTimeout(confirmTimer);
-        confirmReset = false;
-        logResetBtn.textContent = "Reset Log";
-        logStore = [];
-        save("pop-bench-log", logStore);
-        renderLogUI();
-      });
-    }
-
-    function loadUnitIntoForge(unitId, shouldScroll) {
-      if (unitSelect && unitMap[unitId]) {
-        unitSelect.value = unitId;
-        updateRingUI();
-        renderPipelineUI();
-      }
-      if (shouldScroll) {
-        var card = benchEl.querySelector(".forge-card");
-        if (card && typeof card.scrollIntoView === "function") {
-          card.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-      }
-    }
-    root.__loadBenchUnit = loadUnitIntoForge;
-
-    // ---- Spin the Pile Canvas 2D Prize Wheel ----
-    var canvas = document.getElementById("wheel-canvas");
-    var spinBtn = document.getElementById("wheel-spin-btn");
-    var shuffleBtn = document.getElementById("wheel-shuffle-btn");
-    var poolMeta = document.getElementById("wheel-pool-meta");
-    var resultEl = document.getElementById("wheel-result");
-    var filterBtns = [].slice.call(benchEl.querySelectorAll("[data-wheel-filter]"));
-
-    var wheel = {
-      filter: data.defaultFilter || "all",
-      pool: [],
-      slices: [],
-      angle: 0,
-      spinning: false,
-      pointerDeflect: 0,
-      sparks: [],
-      lastSliceIndex: -1,
-      rafId: null
-    };
-
-    function pickSlices(pool, shuffle) {
-      var copy = pool.slice();
-      if (shuffle) {
-        for (var i = copy.length - 1; i > 0; i--) {
-          var j = Math.floor(Math.random() * (i + 1));
-          var tmp = copy[i];
-          copy[i] = copy[j];
-          copy[j] = tmp;
-        }
-      }
-      return copy.slice(0, 12);
-    }
-
-    function stopWheelAnim() {
-      if (wheel.rafId && root.cancelAnimationFrame) root.cancelAnimationFrame(wheel.rafId);
-      wheel.rafId = null;
-      wheel.sparks = [];
-    }
-
-    function syncWheelControls() {
-      if (spinBtn) spinBtn.disabled = wheel.spinning || wheel.slices.length === 0;
-      if (shuffleBtn) shuffleBtn.disabled = wheel.spinning || wheel.pool.length <= 1;
-      filterBtns.forEach(function (b) { b.disabled = wheel.spinning; });
-    }
-
-    function setWheelFilter(key, shuffle) {
-      stopWheelAnim();
-      wheel.filter = key;
-      wheel.pool = filterWheelUnits(data.units, key);
-      wheel.slices = pickSlices(wheel.pool, !!shuffle);
-      filterBtns.forEach(function (b) {
-        b.setAttribute("aria-pressed", b.getAttribute("data-wheel-filter") === key ? "true" : "false");
-      });
-      if (poolMeta) {
-        if (!wheel.pool.length) {
-          poolMeta.textContent = "No unfinished units match this filter.";
-        } else if (wheel.pool.length > wheel.slices.length) {
-          poolMeta.textContent = "Showing " + wheel.slices.length + " of " + wheel.pool.length + " units \u00b7 tap Shuffle Slices for a fresh set";
-        } else {
-          poolMeta.textContent = wheel.slices.length + " " + plural(wheel.slices.length, "unit") + " loaded on the wheel";
-        }
-      }
-      syncWheelControls();
-      drawWheel();
-    }
-
-    function currentSliceIndex() {
-      var n = wheel.slices.length;
-      if (!n) return -1;
-      var step = (Math.PI * 2) / n;
-      // Top pointer is at -PI/2 (270 deg).
-      var norm = ((-Math.PI / 2 - wheel.angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      return Math.floor(norm / step) % n;
-    }
-
-    function drawWheel() {
-      if (!canvas || !canvas.getContext) return;
-      var ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      var dpr = root.devicePixelRatio || 1;
-      var size = 340;
-      var canvasPx = Math.round(size * dpr);
-      if (canvas.width !== canvasPx || canvas.height !== canvasPx) {
-        canvas.width = canvasPx;
-        canvas.height = canvasPx;
-      }
-      ctx.save();
-      ctx.scale(canvasPx / size, canvasPx / size);
-      ctx.clearRect(0, 0, size, size);
-
-      var cx = size / 2;
-      var cy = size / 2 + 6;
-      var r = 144;
-
-      // Outer forge glow & brass rim
-      ctx.beginPath();
-      ctx.arc(cx, cy, r + 9, 0, Math.PI * 2);
-      ctx.fillStyle = "#181410";
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#cfa65a";
-      ctx.stroke();
-
-      var n = wheel.slices.length;
-      if (!n) {
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fillStyle = "#1a1e24";
-        ctx.fill();
-        ctx.fillStyle = "#b9b3a7";
-        ctx.font = "600 14px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("No units in this filter", cx, cy);
-        ctx.restore();
-        return;
-      }
-
-      var step = (Math.PI * 2) / n;
-      for (var i = 0; i < n; i++) {
-        var a0 = wheel.angle + i * step;
-        var a1 = a0 + step;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, r, a0, a1);
-        ctx.closePath();
-        ctx.fillStyle = WHEEL_PALETTE[i % WHEEL_PALETTE.length];
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = "rgba(241, 236, 227, 0.22)";
-        ctx.stroke();
-
-        // Slice label
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(a0 + step / 2);
-        ctx.textAlign = "right";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = "#f7f1e6";
-        ctx.font = n <= 6 ? "600 12px system-ui, sans-serif" : "600 10.5px system-ui, sans-serif";
-        var maxLabelW = r - 44;
-        var lbl = wheel.slices[i].unit;
-        if (ctx.measureText(lbl).width > maxLabelW) {
-          while (lbl.length > 1 && ctx.measureText(lbl + "\u2026").width > maxLabelW) {
-            lbl = lbl.slice(0, -1);
-          }
-          lbl = lbl + "\u2026";
-        }
-        ctx.fillText(lbl, r - 14, 0, maxLabelW);
-        ctx.restore();
-
-        // Brass peg on rim
-        var px = cx + Math.cos(a0) * (r + 3);
-        var py = cy + Math.sin(a0) * (r + 3);
-        ctx.beginPath();
-        ctx.arc(px, py, 3, 0, Math.PI * 2);
-        ctx.fillStyle = "#f0cb7e";
-        ctx.fill();
-      }
-
-      // Center forge hub
-      ctx.beginPath();
-      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
-      ctx.fillStyle = "#141210";
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#e09643";
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-      ctx.fillStyle = "#f0cb7e";
-      ctx.fill();
-
-      // Top brass pointer with slight peg deflection
-      ctx.save();
-      ctx.translate(cx, cy - r - 12);
-      ctx.rotate(wheel.pointerDeflect);
-      ctx.beginPath();
-      ctx.moveTo(0, 24);
-      ctx.lineTo(-10, -4);
-      ctx.lineTo(10, -4);
-      ctx.closePath();
-      ctx.fillStyle = "#f0cb7e";
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "#3a220c";
-      ctx.stroke();
-      ctx.restore();
-
-      // Celebratory ember sparks
-      for (var k = 0; k < wheel.sparks.length; k++) {
-        var sp = wheel.sparks[k];
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(" + sp.rgb + "," + Math.max(0, sp.alpha).toFixed(2) + ")";
-        ctx.fill();
-      }
-
-      ctx.restore();
-    }
-
-    function spawnSparks() {
-      wheel.sparks = [];
-      var colors = ["245,168,86", "255,217,102", "224,104,47", "241,236,227"];
-      for (var i = 0; i < 28; i++) {
-        var ang = Math.random() * Math.PI * 2;
-        var spd = 1.6 + Math.random() * 4.2;
-        wheel.sparks.push({
-          x: 170,
-          y: 36,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 1.2,
-          size: 1.8 + Math.random() * 2.6,
-          alpha: 1,
-          rgb: colors[i % colors.length]
-        });
-      }
-      function animateSparks() {
-        var alive = false;
-        wheel.sparks.forEach(function (sp) {
-          sp.x += sp.vx;
-          sp.y += sp.vy;
-          sp.vy += 0.12;
-          sp.alpha -= 0.025;
-          if (sp.alpha > 0) alive = true;
-        });
-        drawWheel();
-        if (alive) {
-          wheel.rafId = root.requestAnimationFrame(animateSparks);
-        } else {
-          wheel.sparks = [];
-          drawWheel();
-        }
-      }
-      if (typeof root.requestAnimationFrame === "function") {
-        wheel.rafId = root.requestAnimationFrame(animateSparks);
-      }
-    }
-
-    function showWheelWinner(u) {
-      if (!resultEl || !u) return;
-      resultEl.classList.add("has-pick");
-      resultEl.innerHTML =
-        '<div class="wheel-pick-top"><div>' +
-        '<div class="wheel-pick-army">' + esc(u.army + " \u00b7 " + u.system + (u.spearhead ? " \u00b7 " + u.spearhead : "")) + "</div>" +
-        '<h4 class="wheel-pick-unit">' + esc(u.unit) + "</h4></div>" +
-        '<span class="pick-step" style="--c:' + (STEP_COLOR[u.step] || "var(--accent)") + '">' + esc(u.step) + "</span></div>" +
-        '<div class="wheel-pick-meta">' +
-        "<span><b>" + u.models + "</b> " + plural(u.models, "model") + "</span>" +
-        '<span class="state-pill" style="--c:' + ((data.states && data.states[u.state]) || "var(--accent)") + '">' + esc(u.state) + "</span>" +
-        "<span>\u2248 " + duration(u.stepMin) + " next step</span></div>" +
-        '<button type="button" class="bench-primary-btn" data-bench-load-unit="' + esc(u.id) + '">Start Painting This Unit \u2192</button>';
-    }
-
-    function spinWheel() {
-      if (wheel.spinning || !wheel.slices.length) return;
-      stopWheelAnim();
-      wheel.spinning = true;
-      syncWheelControls();
-      var reduceMotion = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      var startAngle = wheel.angle;
-      var extraSpins = 4 + Math.floor(Math.random() * 3);
-      var targetDelta = extraSpins * Math.PI * 2 + Math.random() * Math.PI * 2;
-      var totalDur = reduceMotion ? 10 : 3400;
-      var startTime = Date.now();
-      wheel.lastSliceIndex = currentSliceIndex();
-
-      function finishSpin() {
-        wheel.angle = startAngle + targetDelta;
-        wheel.pointerDeflect = 0;
-        wheel.spinning = false;
-        syncWheelControls();
-        var idx = currentSliceIndex();
-        var winner = wheel.slices[idx];
-        audio.playWin();
-        drawWheel();
-        if (!reduceMotion) spawnSparks();
-        showWheelWinner(winner);
-      }
-
-      if (reduceMotion || typeof root.requestAnimationFrame !== "function") {
-        finishSpin();
-        return;
-      }
-
-      function frame() {
-        var elapsed = Date.now() - startTime;
-        var t = Math.min(1, elapsed / totalDur);
-        // Smooth quintic ease-out deceleration
-        var ease = 1 - Math.pow(1 - t, 5);
-        wheel.angle = startAngle + targetDelta * ease;
-        var idx = currentSliceIndex();
-        if (idx !== wheel.lastSliceIndex) {
-          wheel.lastSliceIndex = idx;
-          wheel.pointerDeflect = -0.24;
-          audio.playTick();
-        } else {
-          wheel.pointerDeflect *= 0.82;
-        }
-        drawWheel();
-        if (t < 1) {
-          wheel.rafId = root.requestAnimationFrame(frame);
-        } else {
-          finishSpin();
-        }
-      }
-      wheel.rafId = root.requestAnimationFrame(frame);
-    }
-
-    filterBtns.forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        if (wheel.spinning) return;
-        setWheelFilter(btn.getAttribute("data-wheel-filter"), false);
-      });
-    });
-
-    if (spinBtn) spinBtn.addEventListener("click", spinWheel);
-    if (shuffleBtn) {
-      shuffleBtn.addEventListener("click", function () {
-        if (wheel.spinning) return;
-        setWheelFilter(wheel.filter, true);
-      });
-    }
-
-    if (resultEl) {
-      resultEl.addEventListener("click", function (e) {
-        var btn = e.target.closest("[data-bench-load-unit]");
-        if (btn) loadUnitIntoForge(btn.getAttribute("data-bench-load-unit"), true);
-      });
-    }
-
-    // Initial render
-    setWheelFilter(wheel.filter, false);
-    updateRingUI();
-    renderPipelineUI();
-    renderLogUI();
-  }
-
-  var api = {
-    parseDate: parseDate,
-    daysUntil: daysUntil,
-    pace: pace,
-    countdownParts: countdownParts,
-    planContext: planContext,
-    scoreUnit: scoreUnit,
-    rank: rank,
-    sessionPlan: sessionPlan,
-    filterWheelUnits: filterWheelUnits,
-    formatTimer: formatTimer,
-    computeStreak: computeStreak
-  };
-  if (typeof module === "object" && module.exports) module.exports = api;
-  else root.PileOfPotential = api;
-
-  if (typeof document !== "undefined") {
-    initPicker();
-    initPlan();
-    initPrioCountdowns();
-    initTimeline();
-    initRecipes();
-    initBench();
-  }
-})(typeof window !== "undefined" ? window : this);
-"""
+HOBBY_CSS = load_hobby_css()
+HOBBY_JS = load_hobby_js()
 
 
 # ---------------------------------------------------------------- writing
@@ -5231,7 +2092,7 @@ def update_readme(prios):
     README.write_text(head + README_START + "\n" + block + "\n" + README_END + tail, encoding="utf-8")
 
 
-def write_all(units, armies, prios, snapshots=()):
+def write_all(units, armies, prios, snapshots=(), recipes=(), repo=None):
     wanted = {ROOT / army_path(a): army_page(a) for a in armies}
     if ARMIES_DIR.exists():
         for old in ARMIES_DIR.rglob("*.md"):
@@ -5245,30 +2106,48 @@ def write_all(units, armies, prios, snapshots=()):
         path.write_text(text, encoding="utf-8")
     SUMMARY.write_text(summary_page(units, armies, prios), encoding="utf-8")
 
-    # Build multi-page site into docs/ (preserving docs/assets/, apart from the two files written here)
+    # Build multi-page site into docs/ (preserving hand-maintained docs/assets/)
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
     assets = DOCS_DIR / "assets"
     assets.mkdir(exist_ok=True)
-    (assets / "hobby.css").write_text(HOBBY_CSS, encoding="utf-8")
-    (assets / "hobby.js").write_text(HOBBY_JS, encoding="utf-8")
+    (assets / "hobby.css").write_text(load_hobby_css(), encoding="utf-8")
+    (assets / "hobby.js").write_text(load_hobby_js(), encoding="utf-8")
     systems = ordered_systems(armies)
-    wanted_html = {DOCS_DIR / "index.html": build_home_page(units, armies, prios, systems, snapshots)}
+    wanted_html = {DOCS_DIR / "index.html": build_home_page(units, armies, prios, systems, snapshots, recipes=recipes)}
     for s in systems:
-        wanted_html[DOCS_DIR / sys_page_filename(s)] = build_system_page(s, units, armies, prios, systems)
+        wanted_html[DOCS_DIR / sys_page_filename(s)] = build_system_page(s, units, armies, prios, systems, recipes=recipes)
+    wanted_ics = {}
     for p in prios:
         if p["plan"]:
-            wanted_html[DOCS_DIR / plan_page_filename(p["plan_name"])] = build_plan_page(p, units, armies, systems)
+            wanted_html[DOCS_DIR / plan_page_filename(p["plan_name"])] = build_plan_page(
+                p, units, armies, systems, recipes=recipes, repo=repo
+            )
+            wanted_ics[DOCS_DIR / calendar_ics.plan_ics_filename(p["plan_name"])] = calendar_ics.build_plan_ics(p, SITE_URL)
     for old_html in DOCS_DIR.glob("*.html"):
         if old_html not in wanted_html:
             old_html.unlink()
     for path, text in wanted_html.items():
         path.write_text(text, encoding="utf-8")
+    for old_ics in DOCS_DIR.glob("plan-*.ics"):
+        if old_ics not in wanted_ics:
+            old_ics.unlink()
+    for path, text in wanted_ics.items():
+        path.write_bytes(text.encode("utf-8"))
+
+    # Write PWA manifest, icon, and content-hashed service worker LAST so every generated file is cached
+    pwa_info = pwa.write_pwa_files(DOCS_DIR)
 
     update_readme(prios)
+    return pwa_info
 
 
 def parse_args(argv):
-    ap = argparse.ArgumentParser(description="Build SUMMARY.md, the army pages and the web pages from the CSV files.")
+    ap = argparse.ArgumentParser(
+        description="Build SUMMARY.md, the army pages and the web pages from the CSV files.",
+        epilog="Subcommands:\n  advance UNIT --to STATE [--count N] [--from STATE] [--army NAME] [--dry-run]\n"
+               "    Move models forward in inventory.csv and rebuild (run `summarize.py advance --help`).",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     ap.add_argument("--check", action="store_true", help="only report problems in the CSV files; write nothing")
     ap.add_argument("--history-repo", metavar="PATH",
                     help="git repository whose inventory.csv history feeds the Collection Timeline "
@@ -5276,24 +2155,77 @@ def parse_args(argv):
     return ap.parse_args(argv)
 
 
+def parse_advance_args(argv):
+    ap = argparse.ArgumentParser(
+        prog="summarize.py advance",
+        description="Advance models for a unit in inventory.csv (splitting/merging rows cleanly) and rebuild.",
+    )
+    ap.add_argument("unit", help="Unit name (exact or unambiguous substring, case-insensitive)")
+    ap.add_argument("--to", dest="to_state", required=True, help="Target state: Unbuilt, Built, Primed, or Painted")
+    ap.add_argument("--count", type=int, default=None, help="Number of models to move (default: all in matching row)")
+    ap.add_argument("--from", dest="from_state", default=None, help="Source state to move from")
+    ap.add_argument("--army", default=None, help="Filter by army name")
+    ap.add_argument("--system", default=None, help="Filter by game system (40k, AoS, Kill Team, Warcry)")
+    ap.add_argument("--spearhead", default=None, help="Filter by AoS Spearhead name")
+    ap.add_argument("--notes", default=None, help="Optional note to attach to moved models")
+    ap.add_argument("--dry-run", action="store_true", help="Preview the diff without modifying inventory.csv or rebuilding")
+    ap.add_argument("--no-rebuild", action="store_true", help="Update inventory.csv without running the site rebuild")
+    return ap.parse_args(argv)
+
+
+def run_advance(argv) -> int:
+    args = parse_advance_args(argv)
+    try:
+        res = inventory_ops.advance_inventory_file(
+            INVENTORY,
+            args.unit,
+            args.to_state,
+            count=args.count,
+            from_state=args.from_state,
+            army=args.army,
+            system=args.system,
+            spearhead=args.spearhead,
+            notes=args.notes,
+            dry_run=args.dry_run,
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(res["summary"])
+    if args.dry_run:
+        if res["diff"]:
+            print(res["diff"], end="")
+        return 0
+    if args.no_rebuild:
+        return 0
+    return main([])
+
+
 def main(argv=None) -> int:
-    args = parse_args(sys.argv[1:] if argv is None else argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if raw_argv and raw_argv[0] == "advance":
+        return run_advance(raw_argv[1:])
+    args = parse_args(raw_argv)
     units, armies, problems = load()
     prios = load_priorities(armies, problems)
+    recipes = load_recipes(armies, prios, problems)
     for p in problems:
         print(f"warning: {p}", file=sys.stderr)
     if args.check:
         return 1 if problems else 0
     snapshots, repo = load_history(args.history_repo, armies)
-    write_all(units, armies, prios, snapshots)
+    pwa_info = write_all(units, armies, prios, snapshots, recipes=recipes, repo=repo)
     c = counts(units)
     print(f"{len(units)} units, {sum(m for _, m in c.values())} models across {len(armies)} armies")
     for s in ALL_STATES:
         print(f"  {s:<8} {c[s][0]:>4} units  {c[s][1]:>5} models")
+    if recipes:
+        print(f"Recipes: {len(recipes)} recipes ({len(recipes_mod.dedupe_paints(recipes))} unique paints) from recipes.csv")
     if len(snapshots) >= 2:
         print(f"Timeline: {len(snapshots)} snapshots of inventory.csv from {repo}")
     else:
         print("Timeline: skipped (needs a git repository with at least 2 versions of inventory.csv)")
+    print(f"PWA: sw.js cache warhammer-pop-{pwa_info['version']} ({pwa_info['precache_count']} precached assets)")
     today = datetime.date.today()
     for p in prios:
         target, _, _ = prio_targets(p)

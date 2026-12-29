@@ -1,0 +1,18 @@
+{
+  "name": "Warhammer Pile of Potential",
+  "short_name": "Warhammer PoP",
+  "description": "Personal Warhammer miniature archive, Hobby Bench, and build plans.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121418",
+  "theme_color": "#121418",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

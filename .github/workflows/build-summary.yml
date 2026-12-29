@@ -7,9 +7,13 @@ on:
       - inventory.csv
       - armies.csv
       - priorities.csv
+      - recipes.csv
       - plans/**
       - summarize.py
+      - pop/**
+      - src/**
       - test_summarize.py
+      - tests/**
       - docs/assets/**
       - .github/workflows/build-summary.yml
   workflow_run:
@@ -44,9 +48,20 @@ jobs:
           git clone --branch "$GITHUB_REF_NAME" \
             "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
 
+      - name: Check CSV files and plans before rebuilding
+        working-directory: repo
+        run: python3 summarize.py --check
+
       - name: Rebuild SUMMARY.md, armies/ and docs/
         working-directory: repo
         run: python3 summarize.py
+
+      - name: Run unit tests and JS syntax checks
+        working-directory: repo
+        run: |
+          python3 -m unittest discover -v
+          node --check docs/assets/app.js
+          node --check docs/assets/hobby.js
 
       - name: Commit if anything changed
         working-directory: repo
@@ -65,14 +80,6 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: repo/docs
-
-      - name: Flag rows that were skipped
-        working-directory: repo
-        run: python3 summarize.py --check
-
-      - name: Run unit tests
-        working-directory: repo
-        run: python3 -m unittest test_summarize.py -v
 
   deploy:
     needs: rebuild

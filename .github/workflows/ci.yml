@@ -28,7 +28,11 @@ jobs:
 
       - name: Run unit tests
         working-directory: repo
-        run: python3 -m unittest test_summarize.py -v
+        run: python3 -m unittest discover -v
+
+      - name: Check JS syntax
+        working-directory: repo
+        run: node --check docs/assets/app.js && node --check docs/assets/hobby.js
 
   auto-merge:
     needs: test
