@@ -429,8 +429,13 @@
       } else if (alt) {
         st.index = +alt.getAttribute("data-pick-alt");
         render();
-      } else if (benchBtn && typeof root.__loadBenchUnit === "function") {
-        root.__loadBenchUnit(benchBtn.getAttribute("data-pick-bench"), true);
+      } else if (benchBtn) {
+        var unitId = benchBtn.getAttribute("data-pick-bench") || "";
+        if (typeof root.__loadBenchUnit === "function") {
+          root.__loadBenchUnit(unitId, true);
+        } else if (typeof location !== "undefined") {
+          location.href = "tools.html" + (unitId ? "?unit=" + encodeURIComponent(unitId) : "") + "#forge-coach";
+        }
       } else if (jump && jumpToArmy(jump.getAttribute("data-pick-jump"), jump.getAttribute("data-pick-unit"))) {
         e.preventDefault();
       }
@@ -846,6 +851,47 @@
     } catch (e) {}
   }
 
+  function resolveToolsTab(hashStr, searchStr, isMobile) {
+    var cleanHash = String(hashStr || "").replace(/^#/, "").trim().toLowerCase();
+    if (cleanHash === "hobby-bench" || cleanHash === "tool-hobby-bench") return "hobby-bench";
+    if (cleanHash === "forge-coach") return "forge-coach";
+    if (cleanHash === "paint-studio" || cleanHash === "bench-recipes" || cleanHash === "rack-studio") {
+      return "paint-studio";
+    }
+    if (cleanHash === "all-tools" || cleanHash === "all") return "all";
+    var qs = String(searchStr || "").replace(/^\?/, "");
+    if (qs && /(?:^|&)unit=[^&]+/.test(qs)) return "forge-coach";
+    return isMobile ? "hobby-bench" : "all";
+  }
+
+  function readUnitQueryParam() {
+    if (typeof location === "undefined" || !location.search) return "";
+    try {
+      var params = new URLSearchParams(location.search);
+      return params.get("unit") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function initNavToolsMenu() {
+    var menu = document.getElementById("nav-tools-menu");
+    if (!menu) return;
+    document.addEventListener("click", function (e) {
+      if (!menu.open) return;
+      if (!menu.contains(e.target)) {
+        menu.open = false;
+      } else if (e.target && e.target.closest && e.target.closest(".nav-tool-item")) {
+        menu.open = false;
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      if ((e.key === "Escape" || e.keyCode === 27) && menu.open) {
+        menu.open = false;
+      }
+    });
+  }
+
   function initBench() {
     var data = readJSON("bench-data");
     var benchEl = document.getElementById("hobby-bench");
@@ -1118,6 +1164,9 @@
         renderPipelineUI();
         emitBenchEvent("pop:bench-unit-change", { unit: unitMap[unitId] });
       }
+      if (typeof activateToolTab === "function" && activeToolTab === "hobby-bench") {
+        activateToolTab("forge-coach", true);
+      }
       if (shouldScroll) {
         var card = benchEl.querySelector(".forge-card");
         if (card && typeof card.scrollIntoView === "function") {
@@ -1126,6 +1175,69 @@
       }
     }
     root.__loadBenchUnit = loadUnitIntoForge;
+
+    // ---- Tools Page Tab Switcher (Hobby Bench / Forge Session Coach / Paint Recipe Studio) ----
+    var tabBar = document.getElementById("tools-tabbar");
+    var isTabbedTools = benchEl.getAttribute("data-tools-tabbed") === "1" && !!tabBar;
+    var activeToolTab = "all";
+    var toolTabBtns = isTabbedTools ? [].slice.call(tabBar.querySelectorAll("[data-tool-tab]")) : [];
+    var toolSections = isTabbedTools ? [].slice.call(benchEl.querySelectorAll("[data-tool-section]")) : [];
+    var benchGridEl = benchEl.querySelector(".bench-grid");
+    var TOOL_HASH_MAP = {
+      "hobby-bench": "#hobby-bench",
+      "forge-coach": "#forge-coach",
+      "paint-studio": "#paint-studio",
+      "all": "#all-tools"
+    };
+
+    function activateToolTab(tabKey, updateHash) {
+      if (!isTabbedTools) return;
+      var valid = TOOL_HASH_MAP[tabKey] ? tabKey : "all";
+      activeToolTab = valid;
+      toolTabBtns.forEach(function (btn) {
+        var on = btn.getAttribute("data-tool-tab") === valid;
+        btn.setAttribute("aria-selected", on ? "true" : "false");
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      var showWheel = valid === "all" || valid === "hobby-bench";
+      var showForge = valid === "all" || valid === "forge-coach";
+      var showPaint = valid === "all" || valid === "paint-studio";
+      toolSections.forEach(function (sec) {
+        var key = sec.getAttribute("data-tool-section");
+        if (key === "hobby-bench") sec.hidden = !showWheel;
+        else if (key === "forge-coach") sec.hidden = !showForge;
+        else if (key === "paint-studio") sec.hidden = !showPaint;
+      });
+      if (benchGridEl) {
+        benchGridEl.hidden = !showWheel && !showForge;
+        benchGridEl.classList.toggle("bench-grid-single", (showWheel && !showForge) || (!showWheel && showForge));
+      }
+      benchEl.setAttribute("data-active-tool", valid);
+      if (showWheel && typeof drawWheel === "function") {
+        drawWheel();
+      }
+      if (updateHash && typeof history !== "undefined" && typeof history.replaceState === "function" &&
+          typeof location !== "undefined" && String(location.hash || "").indexOf("#pop-sync=") !== 0) {
+        try {
+          history.replaceState(null, "", location.pathname + location.search + TOOL_HASH_MAP[valid]);
+        } catch (e) {}
+      }
+    }
+
+    if (isTabbedTools) {
+      toolTabBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          activateToolTab(btn.getAttribute("data-tool-tab"), true);
+        });
+      });
+      if (typeof root.addEventListener === "function") {
+        root.addEventListener("hashchange", function () {
+          if (typeof location === "undefined" || String(location.hash || "").indexOf("#pop-sync=") === 0) return;
+          var nextTab = resolveToolsTab(location.hash, location.search, root.innerWidth <= 780);
+          activateToolTab(nextTab, false);
+        });
+      }
+    }
 
     // ---- Spin the Pile Canvas 2D Prize Wheel ----
     var canvas = document.getElementById("wheel-canvas");
@@ -1460,10 +1572,18 @@
     }
 
     // Initial render
+    var initialUnitId = readUnitQueryParam();
+    if (initialUnitId && unitSelect && unitMap[initialUnitId]) {
+      unitSelect.value = initialUnitId;
+    }
     setWheelFilter(wheel.filter, false);
     updateRingUI();
     renderPipelineUI();
     renderLogUI();
+    if (isTabbedTools && typeof location !== "undefined") {
+      var initialTab = resolveToolsTab(location.hash, location.search, (root.innerWidth || 1024) <= 780);
+      activateToolTab(initialTab, false);
+    }
     emitBenchEvent("pop:bench-unit-change", { unit: currentUnit() });
   }
 
@@ -1479,6 +1599,7 @@
     filterWheelUnits: filterWheelUnits,
     formatTimer: formatTimer,
     computeStreak: computeStreak,
+    resolveToolsTab: resolveToolsTab,
     _helpers: {
       esc: esc,
       load: load,
@@ -1495,6 +1616,7 @@
   else root.PileOfPotential = api;
 
   if (typeof document !== "undefined") {
+    initNavToolsMenu();
     initPicker();
     initPlan();
     initPrioCountdowns();
@@ -1577,6 +1699,195 @@
       return '"' + s.replace(/"/g, '""') + '"';
     }
     return s;
+  }
+
+  function parseCsv(csvText) {
+    var text = String(csvText === null || csvText === undefined ? "" : csvText);
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    var table = [];
+    var row = [];
+    var cell = "";
+    var inQuotes = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (inQuotes) {
+        if (ch === '"') {
+          if (i + 1 < text.length && text.charAt(i + 1) === '"') {
+            cell += '"';
+            i += 1;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          cell += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(cell);
+        cell = "";
+      } else if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && i + 1 < text.length && text.charAt(i + 1) === "\n") {
+          i += 1;
+        }
+        row.push(cell);
+        table.push(row);
+        row = [];
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+    if (cell.length > 0 || row.length > 0) {
+      row.push(cell);
+      table.push(row);
+    }
+    if (!table.length) {
+      return { fields: DEFAULT_FIELDS.slice(), rows: [] };
+    }
+    var fields = table[0].map(function (h) { return String(h || "").trim(); });
+    if (!fields.length || !fields[0]) fields = DEFAULT_FIELDS.slice();
+    var countIdx = fields.indexOf("model_count");
+    var dataRows = [];
+    for (var r = 1; r < table.length; r++) {
+      var raw = table[r];
+      var hasContent = false;
+      for (var c = 0; c < raw.length; c++) {
+        if (String(raw[c] || "").trim() !== "") {
+          hasContent = true;
+          break;
+        }
+      }
+      if (!hasContent) continue;
+      var normalized = [];
+      for (var f = 0; f < fields.length; f++) {
+        var v = f < raw.length ? raw[f] : "";
+        if (f === countIdx) {
+          var parsed = parseInt(String(v || "").trim(), 10);
+          normalized.push(isFinite(parsed) ? parsed : String(v || "").trim());
+        } else {
+          normalized.push(v === undefined || v === null ? "" : String(v));
+        }
+      }
+      dataRows.push(normalized);
+    }
+    return { fields: fields, rows: dataRows };
+  }
+
+  function validateInventoryRows(fields, rows) {
+    var fList = Array.isArray(fields) && fields.length ? fields : DEFAULT_FIELDS;
+    var idx = {};
+    for (var f = 0; f < fList.length; f++) idx[fList[f]] = f;
+    var iSys = idx.game_system !== undefined ? idx.game_system : 0;
+    var iArmy = idx.army !== undefined ? idx.army : 1;
+    var iUnit = idx.unit_name !== undefined ? idx.unit_name : 4;
+    var iCount = idx.model_count !== undefined ? idx.model_count : 5;
+    var iState = idx.state !== undefined ? idx.state : 6;
+    var iAlso = idx.also_in !== undefined ? idx.also_in : 8;
+    var problems = [];
+    var list = Array.isArray(rows) ? rows : [];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      var line = i + 2;
+      if (!String(r[iSys] || "").trim()) problems.push("Line " + line + ": game_system is required.");
+      if (!String(r[iArmy] || "").trim()) problems.push("Line " + line + ": army is required.");
+      if (!String(r[iUnit] || "").trim()) problems.push("Line " + line + ": unit_name is required.");
+      var rawCnt = r[iCount];
+      var cntStr = rawCnt === null || rawCnt === undefined ? "" : String(rawCnt).trim();
+      if (!/^\d+$/.test(cntStr)) {
+        problems.push("Line " + line + ": model_count '" + cntStr + "' must be a non-negative integer.");
+      }
+      var rawSt = String(r[iState] || "").trim();
+      var lowSt = rawSt.toLowerCase();
+      if (lowSt !== "" && lowSt !== "not set" && lowSt !== "unknown" && lowSt !== "?" && !STATE_CANON[lowSt]) {
+        problems.push("Line " + line + ": state '" + rawSt + "' is not one of Unbuilt, Built, Primed, Painted (or blank).");
+      }
+      var also = String(r[iAlso] || "").trim();
+      if (also) {
+        var toks = also.split(";");
+        for (var t = 0; t < toks.length; t++) {
+          var tok = toks[t].trim();
+          if (!tok) continue;
+          var slash = tok.indexOf("/");
+          if (slash <= 0 || slash === tok.length - 1 || !tok.slice(0, slash).trim() || !tok.slice(slash + 1).trim()) {
+            problems.push("Line " + line + ": also_in '" + tok + "' must look like 40k/Orks.");
+          }
+        }
+      }
+    }
+    return problems;
+  }
+
+  function normalizeRowInput(raw, fields, idx) {
+    if (!raw || typeof raw !== "object") return { ok: false, error: "Row details are required." };
+    var sysVal = String(raw.game_system || "").trim();
+    var armyVal = String(raw.army || "").trim();
+    var unitVal = String(raw.unit_name || "").trim();
+    if (!sysVal) return { ok: false, error: "Game system is required." };
+    if (!armyVal) return { ok: false, error: "Army is required." };
+    if (!unitVal) return { ok: false, error: "Unit name is required." };
+    var rawCount = raw.model_count;
+    var count = Math.floor(Number(rawCount));
+    if (rawCount === "" || rawCount === null || rawCount === undefined || !isFinite(count) || count < 1 || String(rawCount).trim() !== String(count)) {
+      return { ok: false, error: "Model count must be an integer of at least 1." };
+    }
+    var rawSt = String(raw.state === null || raw.state === undefined ? "" : raw.state).trim();
+    var lowSt = rawSt.toLowerCase();
+    var canonSt = "";
+    if (lowSt === "" || lowSt === "not set" || lowSt === "unknown" || lowSt === "?") {
+      canonSt = "";
+    } else if (STATE_CANON[lowSt]) {
+      canonSt = STATE_CANON[lowSt];
+    } else {
+      return { ok: false, error: "State must be Unbuilt, Built, Primed, Painted, or Not set." };
+    }
+    var alsoRaw = String(raw.also_in || "").trim();
+    var alsoClean = [];
+    if (alsoRaw) {
+      var parts = alsoRaw.split(";");
+      for (var p = 0; p < parts.length; p++) {
+        var tok = parts[p].trim();
+        if (!tok) continue;
+        var sl = tok.indexOf("/");
+        if (sl <= 0 || sl === tok.length - 1 || !tok.slice(0, sl).trim() || !tok.slice(sl + 1).trim()) {
+          return { ok: false, error: "also_in '" + tok + "' must look like 40k/Orks." };
+        }
+        alsoClean.push(tok.slice(0, sl).trim() + "/" + tok.slice(sl + 1).trim());
+      }
+    }
+    var arr = new Array(fields.length);
+    for (var i = 0; i < fields.length; i++) arr[i] = "";
+    arr[idx.game_system !== undefined ? idx.game_system : 0] = sysVal;
+    arr[idx.army !== undefined ? idx.army : 1] = armyVal;
+    arr[idx.box !== undefined ? idx.box : 2] = String(raw.box || "").trim();
+    arr[idx.spearhead !== undefined ? idx.spearhead : 3] = String(raw.spearhead || "").trim();
+    arr[idx.unit_name !== undefined ? idx.unit_name : 4] = unitVal;
+    arr[idx.model_count !== undefined ? idx.model_count : 5] = count;
+    arr[idx.state !== undefined ? idx.state : 6] = canonSt;
+    arr[idx.notes !== undefined ? idx.notes : 7] = String(raw.notes || "").trim();
+    arr[idx.also_in !== undefined ? idx.also_in : 8] = alsoClean.join("; ");
+    return { ok: true, arr: arr };
+  }
+
+  function buildCommitMessage(updates) {
+    var list = Array.isArray(updates) ? updates : [];
+    if (!list.length) return "Update inventory.csv";
+    var parts = [];
+    for (var i = 0; i < list.length && parts.length < 3; i++) {
+      var u = list[i] || {};
+      var op = String(u.op || "advance").toLowerCase();
+      if (op === "add" && u.row) {
+        parts.push("add " + (u.row.model_count || 1) + " " + (u.row.unit_name || "unit"));
+      } else if (op === "edit" && u.row) {
+        parts.push("edit " + (u.row.unit_name || "unit"));
+      } else if (op === "delete" && u.match) {
+        parts.push("remove " + (u.match.unit_name || "unit"));
+      } else if (u.unit) {
+        parts.push((u.count ? u.count + " " : "") + u.unit + " -> " + (u.toState || ""));
+      }
+    }
+    var tail = list.length > 3 ? " (+" + (list.length - 3) + " more)" : "";
+    return "Update inventory: " + parts.join("; ") + tail;
   }
 
   function shellQuote(val) {
@@ -1831,9 +2142,66 @@
     var list = Array.isArray(updates) ? updates : [];
 
     var cliCommands = [];
+    var nonCliCount = 0;
     var errors = [];
     var totalMoved = 0;
     var appliedCount = 0;
+
+    function rowSignature(arr) {
+      return [
+        String(arr[iSys] || "").trim().toLowerCase(),
+        String(arr[iArmy] || "").trim().toLowerCase(),
+        String(arr[iBox] || "").trim(),
+        String(arr[iSh] || "").trim(),
+        String(arr[iUnit] || "").trim().toLowerCase(),
+        String(parseInt(arr[iCount], 10) || 0),
+        normalizeRowState(arr[iState]),
+        String(arr[iNotes] || "").trim(),
+        String(arr[iAlso] || "").trim()
+      ].join("\x1f");
+    }
+
+    function matchSignature(m) {
+      return [
+        String(m.game_system || "").trim().toLowerCase(),
+        String(m.army || "").trim().toLowerCase(),
+        String(m.box || "").trim(),
+        String(m.spearhead || "").trim(),
+        String(m.unit_name || "").trim().toLowerCase(),
+        String(parseInt(m.model_count, 10) || 0),
+        normalizeRowState(m.state),
+        String(m.notes || "").trim(),
+        String(m.also_in || "").trim()
+      ].join("\x1f");
+    }
+
+    function findMatchIndex(matchObj) {
+      if (!matchObj || typeof matchObj !== "object") return -1;
+      var want = matchSignature(matchObj);
+      var hits = [];
+      for (var r = 0; r < work.length; r++) {
+        if (rowSignature(work[r]) === want) hits.push(r);
+      }
+      if (!hits.length) return -1;
+      var occ = parseInt(matchObj.occurrence, 10);
+      if (isFinite(occ) && occ >= 0 && occ < hits.length) return hits[occ];
+      return hits[0];
+    }
+
+    function insertIndexForArmy(sysVal, armyVal) {
+      var sLow = String(sysVal || "").trim().toLowerCase();
+      var aLow = String(armyVal || "").trim().toLowerCase();
+      var last = -1;
+      for (var r = 0; r < work.length; r++) {
+        if (
+          String(work[r][iSys] || "").trim().toLowerCase() === sLow &&
+          String(work[r][iArmy] || "").trim().toLowerCase() === aLow
+        ) {
+          last = r;
+        }
+      }
+      return last !== -1 ? last + 1 : work.length;
+    }
 
     function filterByCol(candidates, colIdx, val, allowEmptyExact) {
       if (val === null || val === undefined) return candidates;
@@ -1870,6 +2238,67 @@
 
     for (var uIdx = 0; uIdx < list.length; uIdx++) {
       var upd = list[uIdx] || {};
+      var opKind = String(upd.op || "advance").trim().toLowerCase();
+
+      if (opKind === "add") {
+        var normAdd = normalizeRowInput(upd.row, fields, idx);
+        if (!normAdd.ok) {
+          errors.push({ index: uIdx, update: upd, reason: normAdd.error });
+          continue;
+        }
+        var addPos = insertIndexForArmy(normAdd.arr[iSys], normAdd.arr[iArmy]);
+        work.splice(addPos, 0, normAdd.arr);
+        appliedCount += 1;
+        nonCliCount += 1;
+        continue;
+      }
+
+      if (opKind === "edit") {
+        var normEdit = normalizeRowInput(upd.row, fields, idx);
+        if (!normEdit.ok) {
+          errors.push({ index: uIdx, update: upd, reason: normEdit.error });
+          continue;
+        }
+        var editIdx = findMatchIndex(upd.match);
+        if (editIdx === -1) {
+          var editName = (upd.match && upd.match.unit_name) || (upd.row && upd.row.unit_name) || "row";
+          errors.push({ index: uIdx, update: upd, reason: "Matching row for " + editName + " not found." });
+          continue;
+        }
+        var oldRow = work[editIdx];
+        var sameArmy =
+          String(oldRow[iSys] || "").trim().toLowerCase() === String(normEdit.arr[iSys] || "").trim().toLowerCase() &&
+          String(oldRow[iArmy] || "").trim().toLowerCase() === String(normEdit.arr[iArmy] || "").trim().toLowerCase();
+        if (sameArmy) {
+          work[editIdx] = normEdit.arr;
+        } else {
+          work.splice(editIdx, 1);
+          var movePos = insertIndexForArmy(normEdit.arr[iSys], normEdit.arr[iArmy]);
+          work.splice(movePos, 0, normEdit.arr);
+        }
+        appliedCount += 1;
+        nonCliCount += 1;
+        continue;
+      }
+
+      if (opKind === "delete") {
+        var delIdx = findMatchIndex(upd.match);
+        if (delIdx === -1) {
+          var delName = (upd.match && upd.match.unit_name) || "row";
+          errors.push({ index: uIdx, update: upd, reason: "Matching row for " + delName + " not found." });
+          continue;
+        }
+        work.splice(delIdx, 1);
+        appliedCount += 1;
+        nonCliCount += 1;
+        continue;
+      }
+
+      if (opKind !== "advance") {
+        errors.push({ index: uIdx, update: upd, reason: "Unsupported operation '" + opKind + "'." });
+        continue;
+      }
+
       var q = String(upd.unit || "").trim();
       var normTo = normalizeTargetState(upd.toState);
       if (!q || !normTo) {
@@ -2114,17 +2543,25 @@
       summary = errors.length
         ? "0 updates applied (" + errors.length + " skipped)"
         : "No staged updates";
-    } else {
+    } else if (totalMoved > 0 && nonCliCount === 0) {
       summary =
         appliedCount + " staged " + (appliedCount === 1 ? "update" : "updates") +
         " \u00b7 " + totalMoved + " " + (totalMoved === 1 ? "model" : "models") + " moved" +
         (errors.length ? " (" + errors.length + " skipped)" : "");
+    } else {
+      summary =
+        appliedCount + " staged " + (appliedCount === 1 ? "update" : "updates") +
+        (totalMoved > 0 ? " \u00b7 " + totalMoved + " " + (totalMoved === 1 ? "model" : "models") + " moved" : "") +
+        (nonCliCount > 0 ? " \u00b7 " + nonCliCount + " row " + (nonCliCount === 1 ? "edit" : "edits") : "") +
+        (errors.length ? " (" + errors.length + " skipped)" : "");
     }
 
     return {
+      fields: fields,
       rows: work,
       csvText: csvText,
       cliCommands: cliCommands,
+      nonCliCount: nonCliCount,
       unifiedDiff: unifiedDiff,
       summary: summary,
       errors: errors
@@ -2137,6 +2574,9 @@
     stageNextState: stageNextState,
     applyStagedUpdates: applyStagedUpdates,
     csvEscape: csvEscape,
+    parseCsv: parseCsv,
+    validateInventoryRows: validateInventoryRows,
+    buildCommitMessage: buildCommitMessage,
     formatCliCommand: formatCliCommand,
     baselinePipelineStages: baselinePipelineStages
   };
@@ -2289,6 +2729,7 @@
       var uSh = String(u.spearhead || "").trim().toLowerCase();
       var uState = normalizeRowState(u.state);
       staged.forEach(function (item) {
+        if (item.op && item.op !== "advance") return;
         if (
           String(item.unit || "").trim().toLowerCase() === uName &&
           String(item.army || "").trim().toLowerCase() === uArmy &&
@@ -2395,15 +2836,79 @@
       document.querySelectorAll(".stage-row-badge").forEach(function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
       });
-      document.querySelectorAll("tr.has-staged-update").forEach(function (tr) {
+      document.querySelectorAll("tr.staged-new-row, .staged-preview-grp").forEach(function (el) {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
+      document.querySelectorAll("tr.has-staged-update, tr.has-staged-delete").forEach(function (tr) {
         tr.classList.remove("has-staged-update");
+        tr.classList.remove("has-staged-delete");
       });
 
       if (!staged.length) return;
 
-      // Aggregate staged counts per (armyId/army, unit, fromState, spearhead, toState)
+      function appendBadge(tr, text, stageTo, kind) {
+        var cell = tr.querySelector(".unit-cell");
+        if (!cell) return;
+        var span = document.createElement("span");
+        span.className = "stage-row-badge";
+        if (stageTo) span.setAttribute("data-stage-to", slugText(stageTo));
+        if (kind) span.setAttribute("data-stage-kind", kind);
+        span.textContent = text;
+        cell.appendChild(span);
+        tr.classList.add(kind === "delete" ? "has-staged-delete" : "has-staged-update");
+      }
+
+      function findRowsFor(armyId, unitName, fromSlug, spearhead) {
+        var hits = [];
+        var wantUnit = String(unitName || "").trim().toLowerCase();
+        var wantSh = String(spearhead || "").trim().toLowerCase();
+        var sec = armyId ? document.getElementById(armyId) : null;
+        if (sec) {
+          sec.querySelectorAll("tbody tr:not(.staged-new-row)").forEach(function (tr) {
+            var rowUnit = (tr.getAttribute("data-unit") || "").trim().toLowerCase();
+            if (!rowUnit) {
+              var cell = tr.querySelector(".unit-cell");
+              rowUnit = cell && cell.firstChild ? String(cell.firstChild.textContent).trim().toLowerCase() : "";
+            }
+            if (rowUnit !== wantUnit) return;
+            var rowState = tr.getAttribute("data-state") || "";
+            if (fromSlug && rowState && rowState !== fromSlug) return;
+            var rowShFlag = tr.getAttribute("data-spearhead");
+            if (wantSh) {
+              if (rowShFlag === "0") return;
+              var shAttr = (tr.getAttribute("data-spearhead-name") || "").trim().toLowerCase();
+              if (shAttr) {
+                if (shAttr !== wantSh) return;
+              } else {
+                var grp = tr.closest(".grp");
+                var h4 = grp ? grp.querySelector("h4") : null;
+                if (h4 && String(h4.textContent).trim().toLowerCase() !== wantSh) return;
+              }
+            } else if (rowShFlag === "1") {
+              return;
+            }
+            hits.push(tr);
+          });
+        }
+        if (!hits.length) {
+          document.querySelectorAll(".table-scroll tbody tr:not(.staged-new-row)").forEach(function (tr) {
+            if (tr.closest(".army-section")) return;
+            var cell = tr.querySelector(".unit-cell");
+            var rowUnit = cell && cell.firstChild ? String(cell.firstChild.textContent).trim().toLowerCase() : "";
+            if (rowUnit !== wantUnit) return;
+            var pill = tr.querySelector(".state-pill");
+            var pillSlug = pill ? slugText(pill.textContent) : "";
+            if (fromSlug && pillSlug && pillSlug !== fromSlug) return;
+            hits.push(tr);
+          });
+        }
+        return hits;
+      }
+
+      // 1. Aggregate staged advance transitions
       var groups = {};
       staged.forEach(function (item) {
+        if (item.op && item.op !== "advance") return;
         var key = [
           String(item.armyId || "").trim().toLowerCase(),
           String(item.army || "").trim().toLowerCase(),
@@ -2414,7 +2919,7 @@
         ].join("\x1f");
         if (!groups[key]) {
           groups[key] = {
-            armyId: item.armyId || "",
+            armyId: item.armyId || (item.system && item.army ? slugText(item.system) + "-" + slugText(item.army) : ""),
             army: item.army || "",
             unit: item.unit || "",
             fromSlug: slugText(normalizeRowState(item.fromState)),
@@ -2426,57 +2931,78 @@
         groups[key].count += parseInt(item.count, 10) || 0;
       });
 
-      function appendBadgeToRow(tr, g) {
-        var cell = tr.querySelector(".unit-cell");
-        if (!cell) return;
-        var span = document.createElement("span");
-        span.className = "stage-row-badge";
-        span.setAttribute("data-stage-to", slugText(g.toState));
-        span.textContent = "Staged: +" + g.count + " " + g.toState;
-        cell.appendChild(span);
-        tr.classList.add("has-staged-update");
-      }
-
       Object.keys(groups).forEach(function (k) {
         var g = groups[k];
-        var wantUnit = g.unit.trim().toLowerCase();
-        var wantSh = g.spearhead.trim().toLowerCase();
-        var matchedAny = false;
+        findRowsFor(g.armyId, g.unit, g.fromSlug, g.spearhead).forEach(function (tr) {
+          appendBadge(tr, "Staged: +" + g.count + " " + g.toState, g.toState, "advance");
+        });
+      });
 
-        var sec = g.armyId ? document.getElementById(g.armyId) : null;
-        if (sec) {
-          sec.querySelectorAll("tbody tr").forEach(function (tr) {
-            var cell = tr.querySelector(".unit-cell");
-            var rowUnit = cell && cell.firstChild ? String(cell.firstChild.textContent).trim().toLowerCase() : "";
-            if (rowUnit !== wantUnit) return;
-            var rowState = tr.getAttribute("data-state") || "";
-            if (rowState && rowState !== g.fromSlug) return;
-            var rowShFlag = tr.getAttribute("data-spearhead");
-            if (wantSh) {
-              if (rowShFlag === "0") return;
-              var grp = tr.closest(".grp");
-              var h4 = grp ? grp.querySelector("h4") : null;
-              if (h4 && String(h4.textContent).trim().toLowerCase() !== wantSh) return;
-            } else if (rowShFlag === "1") {
-              return;
+      // 2. Render badges / preview rows for edit, delete, and add operations
+      staged.forEach(function (item, idx) {
+        var op = String(item.op || "advance").toLowerCase();
+        if (op === "edit" && item.match) {
+          var m = item.match;
+          var aid = slugText(m.game_system) + "-" + slugText(m.army);
+          findRowsFor(aid, m.unit_name, slugText(normalizeRowState(m.state)), m.spearhead).forEach(function (tr) {
+            appendBadge(tr, "Staged: Edited", item.row ? normalizeRowState(item.row.state) : "", "edit");
+          });
+        } else if (op === "delete" && item.match) {
+          var dm = item.match;
+          var daid = slugText(dm.game_system) + "-" + slugText(dm.army);
+          findRowsFor(daid, dm.unit_name, slugText(normalizeRowState(dm.state)), dm.spearhead).forEach(function (tr) {
+            appendBadge(tr, "Staged: Removing", "", "delete");
+          });
+        } else if (op === "add" && item.row) {
+          var r = item.row;
+          var targetId = slugText(r.game_system) + "-" + slugText(r.army);
+          var sec = document.getElementById(targetId);
+          if (!sec) return;
+          var body = sec.querySelector(".army-body");
+          if (!body) return;
+          var tbody = null;
+          if (r.spearhead) {
+            var wantShLow = String(r.spearhead).trim().toLowerCase();
+            sec.querySelectorAll(".grp").forEach(function (g) {
+              var h4 = g.querySelector("h4");
+              if (h4 && String(h4.textContent).trim().toLowerCase() === wantShLow) {
+                tbody = g.querySelector("tbody");
+              }
+            });
+          }
+          if (!tbody) {
+            var existingTbody = body.querySelector(".grp.extra tbody") || body.querySelector("tbody");
+            if (existingTbody) {
+              tbody = existingTbody;
+            } else {
+              var grpDiv = document.createElement("div");
+              grpDiv.className = "grp group staged-preview-grp";
+              grpDiv.innerHTML =
+                '<div class="grp-header"><div class="grp-title-wrap"><h4>Staged Additions</h4>' +
+                '<span class="grp-tag">Pending</span></div></div>' +
+                '<div class="table-scroll"><table><thead><tr><th>Unit</th><th class="n">Models</th>' +
+                '<th>State</th><th>Box / Source</th><th>Notes</th><th class="edit-col">Edit</th></tr></thead>' +
+                '<tbody></tbody></table></div>';
+              body.appendChild(grpDiv);
+              tbody = grpDiv.querySelector("tbody");
             }
-            appendBadgeToRow(tr, g);
-            matchedAny = true;
-          });
-        }
-
-        // Also badge unit rows on build plan pages (which don't wrap tables in .army-section)
-        if (!matchedAny) {
-          document.querySelectorAll(".table-scroll tbody tr").forEach(function (tr) {
-            if (tr.closest(".army-section")) return;
-            var cell = tr.querySelector(".unit-cell");
-            var rowUnit = cell && cell.firstChild ? String(cell.firstChild.textContent).trim().toLowerCase() : "";
-            if (rowUnit !== wantUnit) return;
-            var pill = tr.querySelector(".state-pill");
-            var pillSlug = pill ? slugText(pill.textContent) : "";
-            if (pillSlug && pillSlug !== g.fromSlug) return;
-            appendBadgeToRow(tr, g);
-          });
+          }
+          if (!tbody) return;
+          var stLabel = normalizeRowState(r.state);
+          var stSlug = slugText(stLabel);
+          var trNew = document.createElement("tr");
+          trNew.className = "staged-new-row has-staged-update";
+          trNew.innerHTML =
+            '<td class="unit-cell">' + esc(r.unit_name) +
+            '<span class="stage-row-badge" data-stage-kind="add" data-stage-to="' + esc(stSlug) + '">Staged: New</span></td>' +
+            '<td class="n">' + esc(r.model_count) + "</td>" +
+            '<td><span class="state-pill" style="--c:var(--state-' + esc(stSlug) + ')">' + esc(stLabel) + "</span></td>" +
+            '<td class="box-cell">' + esc(r.box || "") + "</td>" +
+            '<td class="notes-cell">' + esc(r.notes || "") + "</td>" +
+            '<td class="edit-cell"><div class="row-edit-actions">' +
+            '<button type="button" class="row-edit-btn" data-stage-remove-inline="' + idx + '">Undo</button>' +
+            "</div></td>";
+          tbody.appendChild(trNew);
         }
       });
     }
@@ -2485,29 +3011,43 @@
       latestResult = sourcePayload
         ? applyStagedUpdates(sourcePayload, staged)
         : {
+            fields: DEFAULT_FIELDS.slice(),
             rows: [],
             csvText: "",
-            cliCommands: staged.map(formatCliCommand).filter(Boolean),
+            cliCommands: staged.filter(function (u) { return !u.op || u.op === "advance"; }).map(formatCliCommand).filter(Boolean),
+            nonCliCount: staged.filter(function (u) { return u.op && u.op !== "advance"; }).length,
             unifiedDiff: "",
             summary: staged.length + " staged " + (staged.length === 1 ? "update" : "updates"),
             errors: []
           };
 
       var totalModels = 0;
-      staged.forEach(function (u) { totalModels += parseInt(u.count, 10) || 0; });
+      staged.forEach(function (u) {
+        var op = String(u.op || "advance").toLowerCase();
+        if (op === "add" && u.row) totalModels += parseInt(u.row.model_count, 10) || 0;
+        else if (op === "edit" && u.row) totalModels += parseInt(u.row.model_count, 10) || 0;
+        else if (op === "delete" && u.match) totalModels += parseInt(u.match.model_count, 10) || 0;
+        else totalModels += parseInt(u.count, 10) || 0;
+      });
 
       if (bar) {
         bar.hidden = staged.length === 0;
       }
       if (barCountEl) {
         barCountEl.textContent =
-          staged.length + " staged " + (staged.length === 1 ? "update" : "updates") +
-          " \u00b7 " + totalModels + " " + (totalModels === 1 ? "model" : "models");
+          staged.length + " staged " + (staged.length === 1 ? "change" : "changes") +
+          (totalModels ? " \u00b7 " + totalModels + " " + (totalModels === 1 ? "model" : "models") : "");
       }
       if (barSubEl) {
         barSubEl.innerHTML = latestResult.errors && latestResult.errors.length
-          ? esc(latestResult.errors.length + " item(s) need attention in Sync Drawer")
-          : "Ready to sync back to <code>inventory.csv</code>";
+          ? esc(latestResult.errors.length + " item(s) need attention before saving")
+          : "Ready to save to <code>inventory.csv</code>";
+      }
+
+      var editBannerSave = document.getElementById("edit-banner-save-btn");
+      if (editBannerSave) {
+        editBannerSave.hidden = staged.length === 0;
+        editBannerSave.textContent = "Save Changes (" + staged.length + ")";
       }
 
       if (summaryEl) {
@@ -2519,21 +3059,58 @@
 
       if (pendingListEl) {
         if (!staged.length) {
-          pendingListEl.innerHTML = '<li class="stage-pending-empty">No pending staged transitions.</li>';
+          pendingListEl.innerHTML = '<li class="stage-pending-empty">No pending inventory changes.</li>';
         } else {
           pendingListEl.innerHTML = staged.map(function (item, idx) {
-            var where = [item.army, item.spearhead].filter(Boolean).join(" \u00b7 ");
+            var op = String(item.op || "advance").toLowerCase();
+            var titleHtml = "";
+            var detailHtml = "";
+            if (op === "add" && item.row) {
+              var r = item.row;
+              var whereA = [r.game_system, r.army, r.spearhead].filter(Boolean).join(" \u00b7 ");
+              var stA = normalizeRowState(r.state);
+              titleHtml = "<strong>" + esc(r.unit_name) + "</strong>" +
+                (whereA ? ' <span class="stage-pending-where">' + esc(whereA) + "</span>" : "");
+              detailHtml =
+                '<span class="stage-op-badge stage-op-add">Add</span> ' +
+                '<span class="stage-pending-count">' + esc(r.model_count) + "\u00d7</span> " +
+                '<span class="stage-state-chip" data-state="' + esc(slugText(stA)) + '">' + esc(stA) + "</span>" +
+                (r.box ? ' <span class="stage-pending-where">(' + esc(r.box) + ")</span>" : "");
+            } else if (op === "edit" && item.row) {
+              var er = item.row;
+              var whereE = [er.game_system, er.army, er.spearhead].filter(Boolean).join(" \u00b7 ");
+              var stE = normalizeRowState(er.state);
+              titleHtml = "<strong>" + esc(er.unit_name) + "</strong>" +
+                (whereE ? ' <span class="stage-pending-where">' + esc(whereE) + "</span>" : "");
+              detailHtml =
+                '<span class="stage-op-badge stage-op-edit">Edit</span> ' +
+                '<span class="stage-pending-count">' + esc(er.model_count) + "\u00d7</span> " +
+                '<span class="stage-state-chip" data-state="' + esc(slugText(stE)) + '">' + esc(stE) + "</span>";
+            } else if (op === "delete" && item.match) {
+              var dm = item.match;
+              var whereD = [dm.game_system, dm.army, dm.spearhead].filter(Boolean).join(" \u00b7 ");
+              var stD = normalizeRowState(dm.state);
+              titleHtml = "<strong>" + esc(dm.unit_name) + "</strong>" +
+                (whereD ? ' <span class="stage-pending-where">' + esc(whereD) + "</span>" : "");
+              detailHtml =
+                '<span class="stage-op-badge stage-op-delete">Remove</span> ' +
+                '<span class="stage-pending-count">' + esc(dm.model_count) + "\u00d7</span> " +
+                '<span class="stage-state-chip" data-state="' + esc(slugText(stD)) + '">' + esc(stD) + "</span>";
+            } else {
+              var where = [item.army, item.spearhead].filter(Boolean).join(" \u00b7 ");
+              titleHtml = "<strong>" + esc(item.unit) + "</strong>" +
+                (where ? ' <span class="stage-pending-where">' + esc(where) + "</span>" : "");
+              detailHtml =
+                '<span class="stage-pending-count">' + esc(item.count) + "\u00d7</span> " +
+                '<span class="stage-state-chip" data-state="' + esc(slugText(item.fromState)) + '">' + esc(item.fromState) + "</span>" +
+                ' <span aria-hidden="true">\u2192</span> ' +
+                '<span class="stage-state-chip" data-state="' + esc(slugText(item.toState)) + '">' + esc(item.toState) + "</span>";
+            }
             return (
               '<li class="stage-pending-item">' +
               '<div class="stage-pending-info">' +
-              '<strong>' + esc(item.unit) + "</strong>" +
-              (where ? ' <span class="stage-pending-where">' + esc(where) + "</span>" : "") +
-              '<div class="stage-pending-move">' +
-              '<span class="stage-pending-count">' + esc(item.count) + "\u00d7</span> " +
-              '<span class="stage-state-chip" data-state="' + esc(slugText(item.fromState)) + '">' + esc(item.fromState) + "</span>" +
-              ' <span aria-hidden="true">\u2192</span> ' +
-              '<span class="stage-state-chip" data-state="' + esc(slugText(item.toState)) + '">' + esc(item.toState) + "</span>" +
-              "</div>" +
+              titleHtml +
+              '<div class="stage-pending-move">' + detailHtml + "</div>" +
               "</div>" +
               '<button type="button" class="toggle-btn stage-undo-btn" data-stage-remove="' + idx + '">Undo</button>' +
               "</li>"
@@ -2543,9 +3120,18 @@
       }
 
       if (cliOutEl) {
-        cliOutEl.textContent = latestResult.cliCommands.length
-          ? latestResult.cliCommands.join("\n")
-          : "# No CLI commands pending";
+        if (latestResult.cliCommands.length) {
+          var cliText = latestResult.cliCommands.join("\n");
+          if (latestResult.nonCliCount > 0) {
+            cliText += "\n# Note: " + latestResult.nonCliCount +
+              " add/edit/remove change(s) are included in Save to GitHub, Updated inventory.csv, and Unified Git Patch.";
+          }
+          cliOutEl.textContent = cliText;
+        } else if (latestResult.nonCliCount > 0) {
+          cliOutEl.textContent = "# Add/edit/remove changes use Save to GitHub, Download inventory.csv, or Unified Git Patch.";
+        } else {
+          cliOutEl.textContent = "# No CLI commands pending";
+        }
       }
       if (csvOutEl) {
         csvOutEl.textContent = latestResult.csvText || "";
@@ -2556,6 +3142,7 @@
 
       renderTableBadges();
       if (activeUnit) updateForgeStrip(activeUnit);
+      emitEvent("pop:staged-changed", { staged: staged.slice(), result: latestResult });
     }
 
     function openDrawer() {
@@ -2713,6 +3300,29 @@
     if (clearAllBtn) clearAllBtn.addEventListener("click", clearAllStaged);
     if (barClearBtn) barClearBtn.addEventListener("click", clearAllStaged);
 
+    document.addEventListener("click", function (e) {
+      var inlineUndo = e.target && e.target.closest && e.target.closest("[data-stage-remove-inline]");
+      if (inlineUndo) {
+        var rmIdx = parseInt(inlineUndo.getAttribute("data-stage-remove-inline"), 10);
+        if (isFinite(rmIdx) && rmIdx >= 0 && rmIdx < staged.length) {
+          staged.splice(rmIdx, 1);
+          persistStaged();
+          renderSyncUI();
+        }
+        return;
+      }
+      var openTrigger = e.target && e.target.closest && e.target.closest("[data-open-stage-drawer]");
+      if (openTrigger && (!statusEl || !statusEl.contains(openTrigger))) {
+        openDrawer();
+      }
+    });
+
+    document.addEventListener("pop:sync-applied", function () {
+      var fresh = loadStore(STORAGE_KEY);
+      staged = Array.isArray(fresh) ? fresh : [];
+      renderSyncUI();
+    });
+
     wireCopyButton(copyCliBtn, function () {
       return latestResult.cliCommands.join("\n");
     }, "\u2713 Copied CLI");
@@ -2740,6 +3350,44 @@
           setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
         } catch (e) {}
       });
+    }
+
+    if (root && root.PileOfPotential) {
+      root.PileOfPotential._staging = {
+        getStaged: function () { return staged.slice(); },
+        pushUpdate: function (item) {
+          if (!item || typeof item !== "object") return;
+          if (!item.id) item.id = "stg-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+          staged.push(item);
+          persistStaged();
+          renderSyncUI();
+        },
+        removeUpdate: function (index) {
+          if (index >= 0 && index < staged.length) {
+            staged.splice(index, 1);
+            persistStaged();
+            renderSyncUI();
+          }
+        },
+        clearAll: clearAllStaged,
+        clearAfterCommit: function (nextFields, nextRows) {
+          if (sourcePayload && Array.isArray(nextRows)) {
+            sourcePayload = Object.assign({}, sourcePayload, {
+              fields: Array.isArray(nextFields) && nextFields.length ? nextFields : sourcePayload.fields,
+              rows: nextRows
+            });
+          }
+          staged = [];
+          persistStaged();
+          renderSyncUI();
+        },
+        openDrawer: openDrawer,
+        closeDrawer: closeDrawer,
+        selectTab: selectTab,
+        getSourcePayload: function () { return sourcePayload; },
+        getLatestResult: function () { return latestResult; },
+        renderSyncUI: renderSyncUI
+      };
     }
 
     // Initial sync on load (01-hobby.js runs initBench() before 02-staging.js loads)
@@ -4207,5 +4855,1269 @@
     initServiceWorker();
     initSyncUI();
     initPrintSheet();
+  }
+})(typeof window !== "undefined" ? window : this);
+
+/* Pile of Potential: In-Site Pile Editor & Direct Save to GitHub (SHA-256 safe).
+   Source: src/js/06-pile-editor.js (bundled into docs/assets/hobby.js by summarize.py).
+   Safari 15.6 safe, zero external dependencies. */
+(function (root) {
+  "use strict";
+
+  var GH_STORAGE_KEY = "pop-github-config";
+  var EDIT_MODE_KEY = "pop-edit-pile-mode";
+  var GH_API_BASE = "https://api.github.com";
+  var STATES = ["Unbuilt", "Built", "Primed", "Painted"];
+  var STATE_CANON = {
+    unbuilt: "Unbuilt",
+    built: "Built",
+    primed: "Primed",
+    painted: "Painted"
+  };
+
+  // ------------------------------------------------------------ pure helpers
+
+  function slugText(text) {
+    return String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "unknown";
+  }
+
+  function normalizeStateLabel(raw) {
+    var s = String(raw === null || raw === undefined ? "" : raw).trim();
+    var low = s.toLowerCase();
+    if (low === "" || low === "not set" || low === "unknown" || low === "?") return "Not set";
+    return STATE_CANON[low] || (s.charAt(0).toUpperCase() + s.slice(1).toLowerCase());
+  }
+
+  function stateToCsv(raw) {
+    var norm = normalizeStateLabel(raw);
+    return norm === "Not set" ? "" : norm;
+  }
+
+  function encodeUtf8Base64(str) {
+    var text = String(str === null || str === undefined ? "" : str);
+    if (typeof Buffer !== "undefined" && typeof Buffer.from === "function") {
+      return Buffer.from(text, "utf8").toString("base64");
+    }
+    var utf8 = encodeURIComponent(text).replace(/%([0-9A-F]{2})/g, function (_, hex) {
+      return String.fromCharCode(parseInt(hex, 16));
+    });
+    return btoa(utf8);
+  }
+
+  function decodeUtf8Base64(b64) {
+    var clean = String(b64 || "").replace(/\s+/g, "");
+    if (typeof Buffer !== "undefined" && typeof Buffer.from === "function") {
+      return Buffer.from(clean, "base64").toString("utf8");
+    }
+    var bin = atob(clean);
+    var encoded = "";
+    for (var i = 0; i < bin.length; i++) {
+      var hex = bin.charCodeAt(i).toString(16);
+      encoded += "%" + (hex.length < 2 ? "0" : "") + hex;
+    }
+    return decodeURIComponent(encoded);
+  }
+
+  function parseRepoSlug(raw) {
+    var s = String(raw || "").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "");
+    var parts = s.split("/");
+    if (parts.length !== 2) return null;
+    var owner = parts[0].trim();
+    var repo = parts[1].trim();
+    if (!/^[A-Za-z0-9_.-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) return null;
+    return { owner: owner, repo: repo };
+  }
+
+  function isValidGitSha(sha) {
+    return /^[0-9a-f]{40}([0-9a-f]{24})?$/i.test(String(sha || "").trim());
+  }
+
+  function rowArrayToObj(fields, arr) {
+    var obj = {
+      game_system: "",
+      army: "",
+      box: "",
+      spearhead: "",
+      unit_name: "",
+      model_count: 0,
+      state: "",
+      notes: "",
+      also_in: ""
+    };
+    for (var i = 0; i < fields.length; i++) {
+      var k = fields[i];
+      var v = i < arr.length ? arr[i] : "";
+      if (k === "model_count") obj[k] = parseInt(v, 10) || 0;
+      else obj[k] = v === null || v === undefined ? "" : String(v);
+    }
+    return obj;
+  }
+
+  function rowSignatureObj(r) {
+    return [
+      String(r.game_system || "").trim().toLowerCase(),
+      String(r.army || "").trim().toLowerCase(),
+      String(r.box || "").trim(),
+      String(r.spearhead || "").trim(),
+      String(r.unit_name || "").trim().toLowerCase(),
+      String(parseInt(r.model_count, 10) || 0),
+      normalizeStateLabel(r.state),
+      String(r.notes || "").trim(),
+      String(r.also_in || "").trim()
+    ].join("\x1f");
+  }
+
+  function findRawRowsForRenderedRow(payload, query) {
+    if (!payload || !Array.isArray(payload.rows)) return [];
+    var fields = Array.isArray(payload.fields) && payload.fields.length
+      ? payload.fields
+      : ["game_system", "army", "box", "spearhead", "unit_name", "model_count", "state", "notes", "also_in"];
+    var wantSys = String(query.system || "").trim().toLowerCase();
+    var wantArmy = String(query.army || "").trim().toLowerCase();
+    var wantUnit = String(query.unit || "").trim().toLowerCase();
+    var wantState = normalizeStateLabel(query.state);
+    var wantSh = String(query.spearhead || "").trim().toLowerCase();
+
+    var sigCount = {};
+    var matches = [];
+    for (var i = 0; i < payload.rows.length; i++) {
+      var obj = rowArrayToObj(fields, payload.rows[i]);
+      var sig = rowSignatureObj(obj);
+      var occ = sigCount[sig] || 0;
+      sigCount[sig] = occ + 1;
+
+      if (String(obj.game_system).trim().toLowerCase() !== wantSys) continue;
+      if (String(obj.army).trim().toLowerCase() !== wantArmy) continue;
+      if (String(obj.unit_name).trim().toLowerCase() !== wantUnit) continue;
+      if (normalizeStateLabel(obj.state) !== wantState) continue;
+      if (String(obj.spearhead).trim().toLowerCase() !== wantSh) continue;
+      matches.push({
+        index: i,
+        occurrence: occ,
+        row: obj
+      });
+    }
+    return matches;
+  }
+
+  function getCoreApi() {
+    var api = (root && root.PileOfPotential) || {};
+    if (typeof api.applyStagedUpdates === "function") return api;
+    if (typeof module === "object" && module.exports && typeof require === "function") {
+      try {
+        return require("./02-staging.js");
+      } catch (e) {}
+    }
+    return api;
+  }
+
+  function commitInventoryToGitHub(fetchFn, config, updates, commitMessage) {
+    if (typeof fetchFn !== "function") {
+      return Promise.resolve({ ok: false, stage: "env", error: "Fetch API is unavailable in this browser." });
+    }
+    var cfg = config || {};
+    var token = String(cfg.token || "").trim();
+    if (!token) {
+      return Promise.resolve({ ok: false, stage: "auth", error: "Connect a GitHub token first in GitHub Token Setup." });
+    }
+    var owner = String(cfg.owner || "").trim();
+    var repo = String(cfg.repo || "").trim();
+    var branch = String(cfg.branch || "main").trim() || "main";
+    var filePath = String(cfg.path || "inventory.csv").trim() || "inventory.csv";
+    if (!owner || !repo) {
+      return Promise.resolve({ ok: false, stage: "config", error: "Repository must look like owner/repo." });
+    }
+    var list = Array.isArray(updates) ? updates : [];
+    if (!list.length) {
+      return Promise.resolve({ ok: false, stage: "empty", error: "No pending inventory changes to commit." });
+    }
+
+    var core = getCoreApi();
+    if (typeof core.parseCsv !== "function" || typeof core.applyStagedUpdates !== "function" ||
+        typeof core.validateInventoryRows !== "function") {
+      return Promise.resolve({ ok: false, stage: "env", error: "Staging engine is unavailable." });
+    }
+
+    var headers = {
+      Accept: "application/vnd.github+json",
+      Authorization: "Bearer " + token,
+      "X-GitHub-Api-Version": "2022-11-28"
+    };
+    var baseUrl = GH_API_BASE + "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo) +
+      "/contents/" + filePath.split("/").map(encodeURIComponent).join("/");
+    var getUrl = baseUrl + "?ref=" + encodeURIComponent(branch) + "&_t=" + Date.now();
+
+    return Promise.resolve().then(function () {
+      return fetchFn(getUrl, { method: "GET", headers: headers, cache: "no-store" });
+    }).then(function (resp) {
+      if (!resp || !resp.ok) {
+        var st = resp ? resp.status : 0;
+        if (st === 401) {
+          return { ok: false, stage: "auth", status: st, error: "GitHub token was rejected (401). Check that your token is valid and not expired." };
+        }
+        if (st === 403) {
+          return { ok: false, stage: "auth", status: st, error: "Access denied (403). Ensure your fine-grained token has Contents: Read and write permission." };
+        }
+        if (st === 404) {
+          return { ok: false, stage: "fetch", status: st, error: "Could not find " + filePath + " on " + owner + "/" + repo + " (" + branch + ")." };
+        }
+        return { ok: false, stage: "fetch", status: st, error: "GitHub returned HTTP " + st + " while reading " + filePath + "." };
+      }
+      return resp.json().then(function (fileData) {
+        var liveSha = fileData && fileData.sha ? String(fileData.sha).trim() : "";
+        if (!isValidGitSha(liveSha)) {
+          return { ok: false, stage: "fetch", error: "Unexpected GitHub response: missing valid file SHA." };
+        }
+        var liveText = "";
+        try {
+          liveText = decodeUtf8Base64(fileData.content || "");
+        } catch (e) {
+          return { ok: false, stage: "decode", error: "Could not decode live " + filePath + " from GitHub." };
+        }
+        var liveParsed = core.parseCsv(liveText);
+        var applied = core.applyStagedUpdates({ fields: liveParsed.fields, rows: liveParsed.rows }, list);
+        if (applied.errors && applied.errors.length) {
+          var reasons = applied.errors.map(function (er) { return er.reason; }).join(" ");
+          return {
+            ok: false,
+            stage: "rebase",
+            error: "Could not apply all staged changes to live " + filePath + ": " + reasons,
+            errors: applied.errors
+          };
+        }
+        var problems = core.validateInventoryRows(applied.fields, applied.rows);
+        if (problems.length) {
+          return {
+            ok: false,
+            stage: "validate",
+            error: "Validation failed before commit: " + problems[0],
+            problems: problems
+          };
+        }
+        if (!applied.unifiedDiff) {
+          return {
+            ok: true,
+            noop: true,
+            message: "No net changes vs. live " + filePath + " on GitHub \u2014 already up to date.",
+            fields: applied.fields,
+            rows: applied.rows,
+            csvText: applied.csvText
+          };
+        }
+
+        var msg = String(commitMessage || "").trim() ||
+          (typeof core.buildCommitMessage === "function" ? core.buildCommitMessage(list) : "Update inventory.csv");
+        var putHeaders = Object.assign({}, headers, { "Content-Type": "application/json" });
+        var body = JSON.stringify({
+          message: msg,
+          content: encodeUtf8Base64(applied.csvText),
+          sha: liveSha,
+          branch: branch
+        });
+
+        return fetchFn(baseUrl, { method: "PUT", headers: putHeaders, body: body }).then(function (putResp) {
+          if (!putResp || !putResp.ok) {
+            var pst = putResp ? putResp.status : 0;
+            if (pst === 409) {
+              return {
+                ok: false,
+                stage: "conflict",
+                status: pst,
+                error: filePath + " changed on GitHub while saving (409 Conflict). Click Commit & Push again to rebase."
+              };
+            }
+            if (pst === 401 || pst === 403 || pst === 422) {
+              return putResp.json().catch(function () { return {}; }).then(function (errBody) {
+                var detail = errBody && errBody.message ? " (" + errBody.message + ")" : "";
+                return {
+                  ok: false,
+                  stage: pst === 422 ? "validate" : "auth",
+                  status: pst,
+                  error: "GitHub rejected commit (" + pst + ")" + detail + "."
+                };
+              });
+            }
+            return { ok: false, stage: "push", status: pst, error: "GitHub returned HTTP " + pst + " while committing." };
+          }
+          return putResp.json().then(function (putData) {
+            var commitObj = (putData && putData.commit) || {};
+            var commitSha = commitObj.sha ? String(commitObj.sha) : "";
+            var commitUrl = commitObj.html_url ||
+              (commitSha ? "https://github.com/" + owner + "/" + repo + "/commit/" + commitSha : "");
+            var actionsUrl = "https://github.com/" + owner + "/" + repo + "/actions/workflows/build-summary.yml";
+            return {
+              ok: true,
+              noop: false,
+              commitSha: commitSha,
+              commitUrl: commitUrl,
+              actionsUrl: actionsUrl,
+              fields: applied.fields,
+              rows: applied.rows,
+              csvText: applied.csvText
+            };
+          });
+        });
+      });
+    }).catch(function (err) {
+      var detail = err && err.message ? " (" + err.message + ")" : "";
+      return {
+        ok: false,
+        stage: "network",
+        error: "Network error talking to GitHub" + detail + ". Your changes stay staged locally until you're online."
+      };
+    });
+  }
+
+  // ------------------------------------------------------------ exports
+
+  var api = {
+    encodeUtf8Base64: encodeUtf8Base64,
+    decodeUtf8Base64: decodeUtf8Base64,
+    parseRepoSlug: parseRepoSlug,
+    isValidGitSha: isValidGitSha,
+    findRawRowsForRenderedRow: findRawRowsForRenderedRow,
+    commitInventoryToGitHub: commitInventoryToGitHub
+  };
+
+  if (typeof module === "object" && module.exports) {
+    Object.assign(module.exports, api);
+  }
+  if (root) {
+    root.PileOfPotential = Object.assign(root.PileOfPotential || {}, api);
+  }
+
+  // ------------------------------------------------------------ browser wiring
+
+  if (typeof document === "undefined") return;
+
+  function loadJson(storage, key) {
+    try {
+      return JSON.parse(storage.getItem(key) || "null");
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveJson(storage, key, value) {
+    try {
+      storage.setItem(key, JSON.stringify(value));
+    } catch (e) {}
+  }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function initPileEditor() {
+    var staging = root.PileOfPotential && root.PileOfPotential._staging;
+    var core = root.PileOfPotential || {};
+    var modal = document.getElementById("pile-editor-modal");
+    if (!staging) return;
+
+    var editToggleBtn = document.getElementById("edit-pile-toggle");
+    var editBanner = document.getElementById("edit-pile-banner");
+
+    // ---- Edit Pile Mode Toggle ----
+    function setEditMode(on) {
+      var active = !!on;
+      document.body.classList.toggle("edit-pile-mode", active);
+      if (editToggleBtn) {
+        editToggleBtn.setAttribute("aria-pressed", active ? "true" : "false");
+        editToggleBtn.textContent = active ? "\u2713 Editing Pile" : "\u270e Edit Pile";
+      }
+      if (editBanner) editBanner.hidden = !active;
+      try {
+        if (root.sessionStorage) {
+          if (active) root.sessionStorage.setItem(EDIT_MODE_KEY, "1");
+          else root.sessionStorage.removeItem(EDIT_MODE_KEY);
+        }
+      } catch (e) {}
+    }
+
+    if (editToggleBtn) {
+      editToggleBtn.addEventListener("click", function () {
+        setEditMode(!document.body.classList.contains("edit-pile-mode"));
+      });
+      try {
+        if (root.sessionStorage && root.sessionStorage.getItem(EDIT_MODE_KEY) === "1") {
+          setEditMode(true);
+        }
+      } catch (e) {}
+    }
+
+    // ---- Pile Editor Modal ----
+    var peTitle = document.getElementById("pe-title");
+    var peKicker = document.getElementById("pe-kicker");
+    var peCloseBtn = document.getElementById("pe-close-btn");
+    var peCrossNotice = document.getElementById("pe-cross-notice");
+    var peModeTabs = document.getElementById("pe-mode-tabs");
+    var peTabBtns = modal ? [].slice.call(modal.querySelectorAll("[data-pe-mode]")) : [];
+
+    var advForm = document.getElementById("pe-form-advance");
+    var advCurrent = document.getElementById("pe-adv-current");
+    var advCount = document.getElementById("pe-adv-count");
+    var advPresets = document.getElementById("pe-adv-presets");
+    var advStatesWrap = document.getElementById("pe-adv-states");
+    var advStateBtns = advStatesWrap ? [].slice.call(advStatesWrap.querySelectorAll("[data-pe-target-state]")) : [];
+    var advNotes = document.getElementById("pe-adv-notes");
+    var advError = document.getElementById("pe-adv-error");
+    var advCancel = document.getElementById("pe-adv-cancel");
+
+    var detForm = document.getElementById("pe-form-details");
+    var rowPickerWrap = document.getElementById("pe-row-picker-wrap");
+    var rowPicker = document.getElementById("pe-row-picker");
+    var sysSelect = document.getElementById("pe-sys");
+    var armySelect = document.getElementById("pe-army");
+    var armyCustom = document.getElementById("pe-army-custom");
+    var unitInput = document.getElementById("pe-unit");
+    var countInput = document.getElementById("pe-count");
+    var stateSelect = document.getElementById("pe-state");
+    var boxInput = document.getElementById("pe-box");
+    var boxList = document.getElementById("pe-box-list");
+    var shInput = document.getElementById("pe-spearhead");
+    var shList = document.getElementById("pe-spearhead-list");
+    var notesInput = document.getElementById("pe-notes");
+    var alsoInput = document.getElementById("pe-also");
+    var detError = document.getElementById("pe-error");
+    var deleteBtn = document.getElementById("pe-delete-btn");
+    var cancelBtn = document.getElementById("pe-cancel-btn");
+    var saveBtn = document.getElementById("pe-save-btn");
+
+    var modalState = {
+      kind: "add", // "add" | "edit"
+      mode: "details", // "advance" | "details"
+      rowCtx: null,
+      rawMatches: [],
+      selectedMatchIdx: 0,
+      advTargetState: "Built",
+      deleteArmed: false,
+      deleteTimer: null
+    };
+
+    function getArmiesBySystem() {
+      var payload = staging.getSourcePayload() || {};
+      var map = {};
+      var seen = {};
+      function addEntry(sys, army) {
+        if (!sys || !army) return;
+        var k = sys.toLowerCase() + "\x1f" + army.toLowerCase();
+        if (seen[k]) return;
+        seen[k] = true;
+        if (!map[sys]) map[sys] = [];
+        map[sys].push(army);
+      }
+      if (Array.isArray(payload.armies)) {
+        payload.armies.forEach(function (a) { addEntry(a[0], a[1]); });
+      }
+      if (Array.isArray(payload.rows)) {
+        payload.rows.forEach(function (r) { addEntry(r[0], r[1]); });
+      }
+      Object.keys(map).forEach(function (sys) {
+        map[sys].sort(function (a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); });
+      });
+      return map;
+    }
+
+    function populateAutocompleteLists() {
+      var payload = staging.getSourcePayload() || {};
+      var rows = Array.isArray(payload.rows) ? payload.rows : [];
+      var boxes = {};
+      var spears = {};
+      rows.forEach(function (r) {
+        if (r[2]) boxes[String(r[2]).trim()] = true;
+        if (r[3]) spears[String(r[3]).trim()] = true;
+      });
+      if (boxList) {
+        boxList.innerHTML = Object.keys(boxes).sort().map(function (b) {
+          return '<option value="' + esc(b) + '"></option>';
+        }).join("");
+      }
+      if (shList) {
+        shList.innerHTML = Object.keys(spears).sort().map(function (s) {
+          return '<option value="' + esc(s) + '"></option>';
+        }).join("");
+      }
+    }
+
+    function populateArmyDropdown(systemName, selectedArmy) {
+      if (!armySelect) return;
+      var bySys = getArmiesBySystem();
+      var list = bySys[systemName] || [];
+      var opts = list.map(function (a) {
+        return '<option value="' + esc(a) + '">' + esc(a) + "</option>";
+      });
+      opts.push('<option value="__custom__">+ Other / new army...</option>');
+      armySelect.innerHTML = opts.join("");
+
+      if (selectedArmy) {
+        var found = list.some(function (a) { return a.toLowerCase() === selectedArmy.toLowerCase(); });
+        if (found) {
+          var canon = list.filter(function (a) { return a.toLowerCase() === selectedArmy.toLowerCase(); })[0];
+          armySelect.value = canon;
+          if (armyCustom) { armyCustom.hidden = true; armyCustom.value = ""; }
+        } else {
+          armySelect.value = "__custom__";
+          if (armyCustom) { armyCustom.hidden = false; armyCustom.value = selectedArmy; }
+        }
+      } else if (list.length) {
+        armySelect.value = list[0];
+        if (armyCustom) { armyCustom.hidden = true; armyCustom.value = ""; }
+      } else {
+        armySelect.value = "__custom__";
+        if (armyCustom) { armyCustom.hidden = false; armyCustom.value = ""; }
+      }
+    }
+
+    function resetDeleteConfirm() {
+      modalState.deleteArmed = false;
+      if (modalState.deleteTimer) {
+        clearTimeout(modalState.deleteTimer);
+        modalState.deleteTimer = null;
+      }
+      if (deleteBtn) {
+        deleteBtn.textContent = "Delete Unit";
+        deleteBtn.classList.remove("is-armed");
+      }
+    }
+
+    function fillDetailsFromRow(r) {
+      if (!r) return;
+      if (sysSelect) sysSelect.value = r.game_system || "40k";
+      populateArmyDropdown(r.game_system || "40k", r.army || "");
+      if (unitInput) unitInput.value = r.unit_name || "";
+      if (countInput) countInput.value = String(Math.max(1, parseInt(r.model_count, 10) || 1));
+      if (stateSelect) stateSelect.value = stateToCsv(r.state);
+      if (boxInput) boxInput.value = r.box || "";
+      if (shInput) shInput.value = r.spearhead || "";
+      if (notesInput) notesInput.value = r.notes || "";
+      if (alsoInput) alsoInput.value = r.also_in || "";
+      resetDeleteConfirm();
+    }
+
+    function setAdvTargetState(st) {
+      modalState.advTargetState = st;
+      advStateBtns.forEach(function (btn) {
+        btn.setAttribute("aria-pressed", btn.getAttribute("data-pe-target-state") === st ? "true" : "false");
+      });
+    }
+
+    function switchModalMode(mode) {
+      modalState.mode = mode;
+      peTabBtns.forEach(function (b) {
+        b.setAttribute("aria-selected", b.getAttribute("data-pe-mode") === mode ? "true" : "false");
+      });
+      if (advForm) advForm.hidden = mode !== "advance";
+      if (detForm) detForm.hidden = mode !== "details";
+    }
+
+    function closeEditorModal() {
+      if (!modal || modal.hidden) return;
+      modal.hidden = true;
+      document.body.classList.remove("pe-modal-open");
+      resetDeleteConfirm();
+    }
+
+    function computeAvailableForRow(ctx) {
+      var stagedList = staging.getStaged();
+      var used = 0;
+      var uName = String(ctx.unit || "").trim().toLowerCase();
+      var uArmy = String(ctx.army || "").trim().toLowerCase();
+      var uSys = String(ctx.system || "").trim().toLowerCase();
+      var uSh = String(ctx.spearhead || "").trim().toLowerCase();
+      var uSt = normalizeStateLabel(ctx.state);
+      stagedList.forEach(function (item) {
+        if (item.op && item.op !== "advance") return;
+        if (
+          String(item.unit || "").trim().toLowerCase() === uName &&
+          String(item.army || "").trim().toLowerCase() === uArmy &&
+          String(item.system || "").trim().toLowerCase() === uSys &&
+          String(item.spearhead || "").trim().toLowerCase() === uSh &&
+          normalizeStateLabel(item.fromState) === uSt
+        ) {
+          used += parseInt(item.count, 10) || 0;
+        }
+      });
+      return Math.max(0, (parseInt(ctx.models, 10) || 0) - used);
+    }
+
+    function openAddModal(defaultSys, defaultArmy) {
+      if (!modal) return;
+      populateAutocompleteLists();
+      modalState.kind = "add";
+      modalState.rowCtx = null;
+      modalState.rawMatches = [];
+      if (peKicker) peKicker.textContent = "Add to Pile";
+      if (peTitle) peTitle.textContent = "Add New Unit";
+      if (peCrossNotice) peCrossNotice.hidden = true;
+      if (peModeTabs) peModeTabs.hidden = true;
+      if (rowPickerWrap) rowPickerWrap.hidden = true;
+      if (deleteBtn) deleteBtn.hidden = true;
+      if (saveBtn) saveBtn.textContent = "\uff0b Stage New Unit";
+      if (detError) { detError.hidden = true; detError.textContent = ""; }
+
+      var sys = defaultSys || "40k";
+      if (!defaultSys && document.body && document.body.dataset) {
+        var pg = document.body.dataset.page;
+        if (pg === "aos") sys = "AoS";
+        else if (pg === "kill-team") sys = "Kill Team";
+        else if (pg === "warcry") sys = "Warcry";
+        else if (pg === "40k") sys = "40k";
+      }
+      fillDetailsFromRow({
+        game_system: sys,
+        army: defaultArmy || "",
+        unit_name: "",
+        model_count: 1,
+        state: "Unbuilt",
+        box: "",
+        spearhead: "",
+        notes: "",
+        also_in: ""
+      });
+      switchModalMode("details");
+      modal.hidden = false;
+      document.body.classList.add("pe-modal-open");
+      if (unitInput) unitInput.focus();
+    }
+
+    function openRowModal(rowCtx, initialMode) {
+      if (!modal) return;
+      populateAutocompleteLists();
+      var payload = staging.getSourcePayload();
+      var rawMatches = findRawRowsForRenderedRow(payload, rowCtx);
+      modalState.kind = "edit";
+      modalState.rowCtx = rowCtx;
+      modalState.rawMatches = rawMatches;
+      modalState.selectedMatchIdx = 0;
+
+      var curState = normalizeStateLabel(rowCtx.state);
+      var canAdvance = curState !== "Painted";
+      var avail = computeAvailableForRow(rowCtx);
+
+      if (peKicker) peKicker.textContent = rowCtx.system + " \u00b7 " + rowCtx.army;
+      if (peTitle) peTitle.textContent = rowCtx.unit;
+      if (peCrossNotice) {
+        if (rowCtx.cross) {
+          peCrossNotice.textContent = "Cross-listed copy \u2014 edits apply to its home entry under " + rowCtx.system + " / " + rowCtx.army + ".";
+          peCrossNotice.hidden = false;
+        } else {
+          peCrossNotice.hidden = true;
+        }
+      }
+
+      if (peModeTabs) peModeTabs.hidden = !canAdvance;
+      if (advError) { advError.hidden = true; advError.textContent = ""; }
+      if (detError) { detError.hidden = true; detError.textContent = ""; }
+
+      // Populate Advance form
+      if (canAdvance) {
+        if (advCurrent) {
+          advCurrent.innerHTML =
+            "Currently <strong>" + esc(rowCtx.models) + " " + esc(curState) + "</strong>" +
+            (avail < rowCtx.models ? " (" + esc(avail) + " remaining unstaged)" : "") +
+            (rowCtx.spearhead ? " \u00b7 " + esc(rowCtx.spearhead) : "");
+        }
+        var maxCount = Math.max(1, avail || rowCtx.models || 1);
+        if (advCount) {
+          advCount.min = "1";
+          advCount.max = String(maxCount);
+          advCount.value = String(maxCount);
+        }
+        if (advPresets) {
+          var presets = [];
+          [1, 3, 5, 10].forEach(function (n) {
+            if (n < maxCount) presets.push({ n: n, label: String(n) });
+          });
+          presets.push({ n: maxCount, label: "All (" + maxCount + ")" });
+          advPresets.innerHTML = presets.map(function (p) {
+            return '<button type="button" class="chip pe-preset-btn" data-pe-preset="' + p.n + '">' + esc(p.label) + "</button>";
+          }).join("");
+        }
+        var nextSt = (typeof core.stageNextState === "function" && core.stageNextState(curState)) || "Painted";
+        advStateBtns.forEach(function (btn) {
+          var stVal = btn.getAttribute("data-pe-target-state");
+          btn.disabled = stVal === curState;
+        });
+        setAdvTargetState(nextSt);
+        if (advNotes) advNotes.value = "";
+      }
+
+      // Populate Details form (with merged-row selector if multiple raw CSV rows merged into this <tr>)
+      if (rowPickerWrap && rowPicker) {
+        if (rawMatches.length > 1) {
+          rowPicker.innerHTML = rawMatches.map(function (m, i) {
+            var boxLbl = m.row.box || "No box";
+            var noteLbl = m.row.notes ? " \u00b7 " + m.row.notes : "";
+            return '<option value="' + i + '">Row ' + (i + 1) + ": " + esc(boxLbl) + " (" + m.row.model_count + " models)" + esc(noteLbl) + "</option>";
+          }).join("");
+          rowPicker.value = "0";
+          rowPickerWrap.hidden = false;
+        } else {
+          rowPickerWrap.hidden = true;
+        }
+      }
+
+      if (rawMatches.length) {
+        fillDetailsFromRow(rawMatches[0].row);
+        if (deleteBtn) deleteBtn.hidden = false;
+        if (saveBtn) saveBtn.textContent = "Stage Row Edit";
+      } else {
+        fillDetailsFromRow({
+          game_system: rowCtx.system,
+          army: rowCtx.army,
+          unit_name: rowCtx.unit,
+          model_count: rowCtx.models,
+          state: curState,
+          box: rowCtx.box || "",
+          spearhead: rowCtx.spearhead || "",
+          notes: rowCtx.notes || "",
+          also_in: ""
+        });
+        if (deleteBtn) deleteBtn.hidden = true;
+        if (saveBtn) saveBtn.textContent = "Stage Row Edit";
+      }
+
+      var startMode = (initialMode === "advance" && canAdvance) ? "advance" : "details";
+      switchModalMode(startMode);
+      modal.hidden = false;
+      document.body.classList.add("pe-modal-open");
+    }
+
+    function extractRowContext(tr) {
+      var sec = tr.closest("section.army-section");
+      var isCross = tr.getAttribute("data-cross") === "1";
+      var sysName = isCross
+        ? (tr.getAttribute("data-source-sys") || (sec ? sec.getAttribute("data-sys-name") : ""))
+        : (sec ? sec.getAttribute("data-sys-name") : "");
+      var armyName = isCross
+        ? (tr.getAttribute("data-source-army") || (sec ? sec.getAttribute("data-army-name") : ""))
+        : (sec ? sec.getAttribute("data-army-name") : "");
+      var unitName = tr.getAttribute("data-unit") || "";
+      if (!unitName) {
+        var cell = tr.querySelector(".unit-cell");
+        unitName = cell && cell.firstChild ? String(cell.firstChild.textContent).trim() : "";
+      }
+      var statePill = tr.querySelector(".state-pill");
+      var stateName = statePill ? String(statePill.textContent).trim() : normalizeStateLabel(tr.getAttribute("data-state"));
+      var models = parseInt(tr.getAttribute("data-models") || "0", 10) || 0;
+      var spearhead = isCross ? "" : (tr.getAttribute("data-spearhead-name") || "");
+      var boxCell = tr.querySelector(".box-cell");
+      var notesCell = tr.querySelector(".notes-cell");
+      return {
+        system: sysName,
+        army: armyName,
+        armyId: slugText(sysName) + "-" + slugText(armyName),
+        unit: unitName,
+        state: normalizeStateLabel(stateName),
+        models: models,
+        spearhead: spearhead,
+        cross: isCross,
+        box: boxCell ? String(boxCell.textContent).trim() : "",
+        notes: notesCell ? String(notesCell.textContent).trim() : ""
+      };
+    }
+
+    // Wire clicks across the collection
+    document.addEventListener("click", function (e) {
+      var target = e.target;
+      if (!target || !target.closest) return;
+
+      var doneBtn = target.closest("[data-pile-edit-done]");
+      if (doneBtn) {
+        setEditMode(false);
+        return;
+      }
+
+      var addGlobal = target.closest("[data-pile-add]");
+      if (addGlobal) {
+        openAddModal("", "");
+        return;
+      }
+
+      var addArmyBtn = target.closest("[data-pile-add-army]");
+      if (addArmyBtn) {
+        e.stopPropagation();
+        var secId = addArmyBtn.getAttribute("data-pile-add-army");
+        var sec = secId ? document.getElementById(secId) : null;
+        openAddModal(
+          sec ? (sec.getAttribute("data-sys-name") || "") : "",
+          sec ? (sec.getAttribute("data-army-name") || "") : ""
+        );
+        return;
+      }
+
+      var advBtn = target.closest("[data-row-advance]");
+      if (advBtn) {
+        var trAdv = advBtn.closest("tr");
+        if (!trAdv) return;
+        var ctxAdv = extractRowContext(trAdv);
+        var nextState = advBtn.getAttribute("data-next-state") ||
+          (typeof core.stageNextState === "function" ? core.stageNextState(ctxAdv.state) : "");
+        var avail = computeAvailableForRow(ctxAdv);
+        // 1-tap instant advance for single-model units!
+        if (ctxAdv.models === 1 && avail === 1 && nextState && !ctxAdv.cross) {
+          staging.pushUpdate({
+            op: "advance",
+            unit: ctxAdv.unit,
+            army: ctxAdv.army,
+            armyId: ctxAdv.armyId,
+            system: ctxAdv.system,
+            spearhead: ctxAdv.spearhead,
+            fromState: ctxAdv.state,
+            toState: nextState,
+            count: 1
+          });
+          return;
+        }
+        openRowModal(ctxAdv, "advance");
+        return;
+      }
+
+      var editBtn = target.closest("[data-row-edit]");
+      if (editBtn) {
+        var trEd = editBtn.closest("tr");
+        if (!trEd) return;
+        openRowModal(extractRowContext(trEd), "details");
+      }
+    });
+
+    // Wire modal internal controls
+    if (peCloseBtn) peCloseBtn.addEventListener("click", closeEditorModal);
+    if (advCancel) advCancel.addEventListener("click", closeEditorModal);
+    if (cancelBtn) cancelBtn.addEventListener("click", closeEditorModal);
+    if (modal) {
+      modal.addEventListener("click", function (e) {
+        if (e.target === modal) closeEditorModal();
+      });
+    }
+    document.addEventListener("keydown", function (e) {
+      if ((e.key === "Escape" || e.keyCode === 27) && modal && !modal.hidden) {
+        closeEditorModal();
+      }
+    });
+
+    peTabBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        switchModalMode(btn.getAttribute("data-pe-mode"));
+      });
+    });
+
+    if (advPresets) {
+      advPresets.addEventListener("click", function (e) {
+        var b = e.target && e.target.closest && e.target.closest("[data-pe-preset]");
+        if (b && advCount) advCount.value = b.getAttribute("data-pe-preset");
+      });
+    }
+
+    advStateBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (btn.disabled) return;
+        setAdvTargetState(btn.getAttribute("data-pe-target-state"));
+      });
+    });
+
+    if (rowPicker) {
+      rowPicker.addEventListener("change", function () {
+        var idx = parseInt(rowPicker.value, 10) || 0;
+        if (modalState.rawMatches[idx]) {
+          modalState.selectedMatchIdx = idx;
+          fillDetailsFromRow(modalState.rawMatches[idx].row);
+        }
+      });
+    }
+
+    if (sysSelect) {
+      sysSelect.addEventListener("change", function () {
+        populateArmyDropdown(sysSelect.value, "");
+      });
+    }
+
+    if (armySelect) {
+      armySelect.addEventListener("change", function () {
+        if (!armyCustom) return;
+        var isCustom = armySelect.value === "__custom__";
+        armyCustom.hidden = !isCustom;
+        if (isCustom) armyCustom.focus();
+      });
+    }
+
+    if (advForm) {
+      advForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var ctx = modalState.rowCtx;
+        if (!ctx) return;
+        var avail = computeAvailableForRow(ctx);
+        var cnt = parseInt(advCount ? advCount.value : "0", 10);
+        if (!isFinite(cnt) || cnt < 1 || cnt > avail) {
+          if (advError) {
+            advError.textContent = avail <= 0
+              ? "All models of this unit are already staged."
+              : "Choose a count between 1 and " + avail + ".";
+            advError.hidden = false;
+          }
+          return;
+        }
+        var toSt = modalState.advTargetState;
+        if (!toSt || toSt === ctx.state) {
+          if (advError) {
+            advError.textContent = "Choose a different target painting state.";
+            advError.hidden = false;
+          }
+          return;
+        }
+        var noteVal = advNotes ? String(advNotes.value || "").trim() : "";
+        var item = {
+          op: "advance",
+          unit: ctx.unit,
+          army: ctx.army,
+          armyId: ctx.armyId,
+          system: ctx.system,
+          spearhead: ctx.spearhead,
+          fromState: ctx.state,
+          toState: toSt,
+          count: cnt
+        };
+        if (noteVal) item.notes = noteVal;
+        staging.pushUpdate(item);
+        closeEditorModal();
+      });
+    }
+
+    if (detForm) {
+      detForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var sysVal = sysSelect ? String(sysSelect.value || "").trim() : "";
+        var armyVal = armySelect && armySelect.value !== "__custom__"
+          ? String(armySelect.value || "").trim()
+          : String(armyCustom ? armyCustom.value : "").trim();
+        var unitVal = unitInput ? String(unitInput.value || "").trim() : "";
+        var cntVal = countInput ? parseInt(countInput.value, 10) : 0;
+        var stVal = stateSelect ? String(stateSelect.value || "").trim() : "";
+        var boxVal = boxInput ? String(boxInput.value || "").trim() : "";
+        var shVal = shInput ? String(shInput.value || "").trim() : "";
+        var noteVal = notesInput ? String(notesInput.value || "").trim() : "";
+        var alsoVal = alsoInput ? String(alsoInput.value || "").trim() : "";
+
+        if (!sysVal || !armyVal || !unitVal) {
+          if (detError) {
+            detError.textContent = "Game system, army, and unit name are required.";
+            detError.hidden = false;
+          }
+          return;
+        }
+        if (!isFinite(cntVal) || cntVal < 1) {
+          if (detError) {
+            detError.textContent = "Model count must be at least 1.";
+            detError.hidden = false;
+          }
+          return;
+        }
+        if (alsoVal) {
+          var badAlso = alsoVal.split(";").some(function (tok) {
+            var t = tok.trim();
+            if (!t) return false;
+            var sl = t.indexOf("/");
+            return sl <= 0 || sl === t.length - 1 || !t.slice(0, sl).trim() || !t.slice(sl + 1).trim();
+          });
+          if (badAlso) {
+            if (detError) {
+              detError.textContent = "Also In entries must look like 40k/Orks (semicolon-separated).";
+              detError.hidden = false;
+            }
+            return;
+          }
+        }
+
+        var rowObj = {
+          game_system: sysVal,
+          army: armyVal,
+          box: boxVal,
+          spearhead: shVal,
+          unit_name: unitVal,
+          model_count: cntVal,
+          state: stVal,
+          notes: noteVal,
+          also_in: alsoVal
+        };
+
+        if (modalState.kind === "add") {
+          staging.pushUpdate({ op: "add", row: rowObj });
+          var targetSec = document.getElementById(slugText(rowObj.game_system) + "-" + slugText(rowObj.army));
+          if (targetSec) targetSec.classList.remove("collapsed");
+          closeEditorModal();
+          return;
+        }
+
+        var selectedMatch = modalState.rawMatches[modalState.selectedMatchIdx];
+        if (!selectedMatch) {
+          if (detError) {
+            detError.textContent = "Could not match this row in inventory.csv.";
+            detError.hidden = false;
+          }
+          return;
+        }
+        staging.pushUpdate({
+          op: "edit",
+          match: Object.assign({}, selectedMatch.row, { occurrence: selectedMatch.occurrence }),
+          row: rowObj
+        });
+        closeEditorModal();
+      });
+    }
+
+    if (deleteBtn) {
+      deleteBtn.addEventListener("click", function () {
+        var selectedMatch = modalState.rawMatches[modalState.selectedMatchIdx];
+        if (!selectedMatch) return;
+        if (!modalState.deleteArmed) {
+          modalState.deleteArmed = true;
+          deleteBtn.textContent = "Confirm Delete?";
+          deleteBtn.classList.add("is-armed");
+          modalState.deleteTimer = setTimeout(resetDeleteConfirm, 4000);
+          return;
+        }
+        resetDeleteConfirm();
+        staging.pushUpdate({
+          op: "delete",
+          match: Object.assign({}, selectedMatch.row, { occurrence: selectedMatch.occurrence })
+        });
+        closeEditorModal();
+      });
+    }
+
+    // ---- Direct Save to GitHub UI ----
+    var ghBadge = document.getElementById("stage-gh-conn-badge");
+    var ghWebLink = document.getElementById("stage-gh-web-link");
+    var ghSetup = document.getElementById("stage-gh-setup");
+    var ghTokenInput = document.getElementById("stage-gh-token");
+    var ghRepoInput = document.getElementById("stage-gh-repo");
+    var ghBranchInput = document.getElementById("stage-gh-branch");
+    var ghSaveTokenBtn = document.getElementById("stage-gh-save-token");
+    var ghClearTokenBtn = document.getElementById("stage-gh-clear-token");
+    var ghSetupStatus = document.getElementById("stage-gh-setup-status");
+    var ghMsgInput = document.getElementById("stage-gh-msg");
+    var ghPushBtn = document.getElementById("stage-gh-push-btn");
+    var ghPushStatus = document.getElementById("stage-gh-status");
+
+    var defaultRepo = (staging.getSourcePayload() && staging.getSourcePayload().repo) || {
+      owner: "Kev1112005",
+      repo: "warhammer-pop",
+      branch: "main",
+      path: "inventory.csv"
+    };
+
+    var msgTouchedByUser = false;
+    var ghPushing = false;
+
+    function getGhConfig() {
+      var saved = loadJson(root.localStorage, GH_STORAGE_KEY) || {};
+      return {
+        token: String(saved.token || "").trim(),
+        owner: String(saved.owner || defaultRepo.owner || "Kev1112005").trim(),
+        repo: String(saved.repo || defaultRepo.repo || "warhammer-pop").trim(),
+        branch: String(saved.branch || defaultRepo.branch || "main").trim(),
+        path: String(defaultRepo.path || "inventory.csv").trim()
+      };
+    }
+
+    function setStatusEl(el, text, kind) {
+      if (!el) return;
+      el.classList.remove("is-ok", "is-err");
+      if (kind === "ok") el.classList.add("is-ok");
+      else if (kind === "err") el.classList.add("is-err");
+      el.textContent = text || "";
+    }
+
+    function refreshGhUI() {
+      var cfg = getGhConfig();
+      var connected = !!cfg.token;
+      var repoSlug = cfg.owner + "/" + cfg.repo;
+      if (ghBadge) {
+        ghBadge.classList.toggle("is-connected", connected);
+        ghBadge.textContent = connected
+          ? "\u2713 Connected \u00b7 " + repoSlug + " (" + cfg.branch + ")"
+          : "Not connected \u00b7 add a token below to push from browser";
+      }
+      if (ghWebLink) {
+        ghWebLink.href = "https://github.com/" + cfg.owner + "/" + cfg.repo + "/edit/" + cfg.branch + "/" + cfg.path;
+      }
+      if (ghRepoInput) ghRepoInput.value = repoSlug;
+      if (ghBranchInput) ghBranchInput.value = cfg.branch;
+      if (ghClearTokenBtn) ghClearTokenBtn.hidden = !connected;
+      if (ghSetup) ghSetup.open = !connected;
+      if (ghPushBtn) {
+        var stagedCount = staging.getStaged().length;
+        ghPushBtn.disabled = ghPushing || !connected || stagedCount === 0;
+      }
+    }
+
+    if (ghMsgInput) {
+      ghMsgInput.addEventListener("input", function () {
+        msgTouchedByUser = true;
+      });
+    }
+
+    document.addEventListener("pop:staged-changed", function (e) {
+      var list = (e && e.detail && e.detail.staged) || staging.getStaged();
+      if (ghMsgInput && (!msgTouchedByUser || !ghMsgInput.value.trim())) {
+        ghMsgInput.value = typeof core.buildCommitMessage === "function"
+          ? core.buildCommitMessage(list)
+          : "Update inventory.csv";
+      }
+      if (!list.length) msgTouchedByUser = false;
+      refreshGhUI();
+    });
+
+    if (ghSaveTokenBtn) {
+      ghSaveTokenBtn.addEventListener("click", function () {
+        var token = ghTokenInput ? String(ghTokenInput.value || "").trim() : "";
+        var parsedRepo = parseRepoSlug(ghRepoInput ? ghRepoInput.value : "");
+        var branch = ghBranchInput ? String(ghBranchInput.value || "").trim() : "main";
+        if (!token) {
+          setStatusEl(ghSetupStatus, "Paste a GitHub Fine-Grained Personal Access Token first.", "err");
+          return;
+        }
+        if (!parsedRepo) {
+          setStatusEl(ghSetupStatus, "Repository must look like owner/repo (e.g. Kev1112005/warhammer-pop).", "err");
+          return;
+        }
+        if (!branch) branch = "main";
+        if (typeof root.fetch !== "function") {
+          setStatusEl(ghSetupStatus, "Fetch API is not available in this browser.", "err");
+          return;
+        }
+        ghSaveTokenBtn.disabled = true;
+        setStatusEl(ghSetupStatus, "Testing token against GitHub...", "");
+        var url = GH_API_BASE + "/repos/" + encodeURIComponent(parsedRepo.owner) + "/" + encodeURIComponent(parsedRepo.repo);
+        root.fetch(url, {
+          method: "GET",
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: "Bearer " + token,
+            "X-GitHub-Api-Version": "2022-11-28"
+          }
+        }).then(function (resp) {
+          if (!resp.ok) {
+            setStatusEl(
+              ghSetupStatus,
+              resp.status === 401
+                ? "Token was rejected by GitHub (401). Check for typos or expiration."
+                : "Could not access " + parsedRepo.owner + "/" + parsedRepo.repo + " (HTTP " + resp.status + ").",
+              "err"
+            );
+            return;
+          }
+          return resp.json().then(function (repoData) {
+            var canPush = !!(repoData && repoData.permissions && repoData.permissions.push);
+            saveJson(root.localStorage, GH_STORAGE_KEY, {
+              token: token,
+              owner: parsedRepo.owner,
+              repo: parsedRepo.repo,
+              branch: branch
+            });
+            if (ghTokenInput) ghTokenInput.value = "";
+            setStatusEl(
+              ghSetupStatus,
+              canPush
+                ? "\u2713 Token verified with write access and saved on this device!"
+                : "Token saved (note: GitHub did not report push permission — ensure Contents: Read and write is enabled).",
+              canPush ? "ok" : ""
+            );
+            refreshGhUI();
+          });
+        }).catch(function () {
+          setStatusEl(ghSetupStatus, "Network error reaching api.github.com. Try again when online.", "err");
+        }).then(function () {
+          ghSaveTokenBtn.disabled = false;
+        });
+      });
+    }
+
+    if (ghClearTokenBtn) {
+      ghClearTokenBtn.addEventListener("click", function () {
+        try { root.localStorage.removeItem(GH_STORAGE_KEY); } catch (e) {}
+        if (ghTokenInput) ghTokenInput.value = "";
+        setStatusEl(ghSetupStatus, "Disconnected GitHub token from this browser.", "");
+        setStatusEl(ghPushStatus, "", "");
+        refreshGhUI();
+      });
+    }
+
+    if (ghPushBtn) {
+      ghPushBtn.addEventListener("click", function () {
+        if (ghPushing) return;
+        var cfg = getGhConfig();
+        var updates = staging.getStaged();
+        if (!cfg.token) {
+          if (ghSetup) ghSetup.open = true;
+          setStatusEl(ghPushStatus, "Add a GitHub token above first to commit directly from the site.", "err");
+          return;
+        }
+        if (!updates.length) {
+          setStatusEl(ghPushStatus, "No staged changes to commit.", "err");
+          return;
+        }
+        ghPushing = true;
+        ghPushBtn.disabled = true;
+        ghPushBtn.textContent = "Committing to GitHub...";
+        setStatusEl(ghPushStatus, "Fetching latest inventory.csv and applying changes...", "");
+        var msg = ghMsgInput ? String(ghMsgInput.value || "").trim() : "";
+
+        commitInventoryToGitHub(root.fetch.bind(root), cfg, updates, msg).then(function (res) {
+          if (!res.ok) {
+            setStatusEl(ghPushStatus, res.error || "Commit failed.", "err");
+            return;
+          }
+          staging.clearAfterCommit(res.fields, res.rows);
+          msgTouchedByUser = false;
+          if (ghPushStatus) {
+            ghPushStatus.classList.remove("is-err");
+            ghPushStatus.classList.add("is-ok");
+            if (res.noop) {
+              ghPushStatus.textContent = res.message;
+            } else {
+              var shortSha = res.commitSha ? res.commitSha.slice(0, 7) : "committed";
+              ghPushStatus.innerHTML =
+                "\u2713 Committed to <code>" + esc(cfg.branch) + "</code> (" +
+                (res.commitUrl
+                  ? '<a href="' + esc(res.commitUrl) + '" target="_blank" rel="noopener">' + esc(shortSha) + " \u2197</a>"
+                  : esc(shortSha)) +
+                ")! GitHub Actions is rebuilding the site (~1 min). " +
+                '<a href="' + esc(res.actionsUrl) + '" target="_blank" rel="noopener">Watch rebuild \u2197</a> \u00b7 ' +
+                '<button type="button" class="link-btn sync-reload-btn" id="stage-gh-reload-btn">Reload Site</button>';
+              var reloadBtn = document.getElementById("stage-gh-reload-btn");
+              if (reloadBtn) {
+                reloadBtn.addEventListener("click", function () {
+                  if (typeof location !== "undefined" && typeof location.reload === "function") {
+                    location.reload();
+                  }
+                });
+              }
+            }
+          }
+        }).then(function () {
+          ghPushing = false;
+          ghPushBtn.textContent = "\u2b06 Commit & Push to GitHub";
+          refreshGhUI();
+        });
+      });
+    }
+
+    // Initial sync
+    if (ghMsgInput && !ghMsgInput.value.trim()) {
+      var initialList = staging.getStaged();
+      ghMsgInput.value = typeof core.buildCommitMessage === "function"
+        ? core.buildCommitMessage(initialList)
+        : "Update inventory.csv";
+    }
+    refreshGhUI();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initPileEditor);
+  } else {
+    initPileEditor();
   }
 })(typeof window !== "undefined" ? window : this);

@@ -430,6 +430,16 @@ HOME_META = {
     "accent": "#cfa65a",
 }
 
+TOOLS_META = {
+    "title": "Hobby Tools",
+    "nav": "Tools",
+    "eyebrow": "Forge & Parchment Studio",
+    "tagline": "Spin the Pile, run timed Forge painting sessions, and follow curated paint recipes.",
+    "theme": "theme-home",
+    "hero_img": "assets/hero_home.jpg",
+    "accent": "#e0822f",
+}
+
 STATE_CSS_VAR = {
     "Unbuilt": "var(--state-unbuilt)",
     "Built": "var(--state-built)",
@@ -542,6 +552,32 @@ def render_nav(active_page: str, all_units, armies, systems) -> str:
             f'<span>{esc(meta["nav"])}</span>'
             f'<span class="nav-count">{sys_models}</span></a>'
         )
+    tools_active = " active" if active_page == "tools" else ""
+    tools_menu = (
+        '<details class="nav-tools-menu" id="nav-tools-menu">'
+        f'<summary class="nav-link nav-tools-trigger{tools_active}" aria-haspopup="menu">'
+        '<span>Tools</span>'
+        f'<span class="nav-tools-caret" aria-hidden="true">{CHEVRON_SVG}</span>'
+        '</summary>'
+        '<div class="nav-tools-dropdown" role="menu" aria-label="Hobby tools">'
+        '<a class="nav-tool-item" role="menuitem" href="tools.html#hobby-bench">'
+        '<span class="nav-tool-icon" aria-hidden="true">\U0001f3a1</span>'
+        '<span class="nav-tool-copy"><strong>Hobby Bench</strong><span>Spin the Pile wheel</span></span>'
+        '</a>'
+        '<a class="nav-tool-item" role="menuitem" href="tools.html#forge-coach">'
+        '<span class="nav-tool-icon" aria-hidden="true">\u23f1\ufe0f</span>'
+        '<span class="nav-tool-copy"><strong>Forge Session Coach</strong><span>Painting timer &amp; batch pipeline</span></span>'
+        '</a>'
+        '<a class="nav-tool-item" role="menuitem" href="tools.html#paint-studio">'
+        '<span class="nav-tool-icon" aria-hidden="true">\U0001f3a8</span>'
+        '<span class="nav-tool-copy"><strong>Paint Recipe Studio</strong><span>Swatches &amp; paint rack</span></span>'
+        '</a>'
+        '<a class="nav-tool-item nav-tool-all" role="menuitem" href="tools.html">'
+        '<span>Open all tools \u2192</span>'
+        '</a>'
+        '</div>'
+        '</details>'
+    )
     return (
         '<header class="site-nav"><div class="nav-inner">'
         '<a class="brand" href="index.html">'
@@ -551,6 +587,7 @@ def render_nav(active_page: str, all_units, armies, systems) -> str:
         '<span class="brand-sub">Warhammer Archive</span>'
         '</span></a>'
         f'<nav class="nav-links" aria-label="Game systems">{"".join(links)}</nav>'
+        f'{tools_menu}'
         '</div></header>'
     )
 
@@ -775,6 +812,10 @@ def render_filters(page_kind: str, page_armies, page_units, systems, has_prios: 
             f'<button type="button" class="toggle-btn" data-toggle="owner" aria-pressed="false">'
             f'{esc(owner_label)}</button>'
         )
+    right_controls.append(
+        '<button type="button" class="toggle-btn edit-pile-toggle" id="edit-pile-toggle" '
+        'aria-pressed="false">\u270e Edit Pile</button>'
+    )
 
     rows = []
 
@@ -878,15 +919,19 @@ def render_filters(page_kind: str, page_armies, page_units, systems, has_prios: 
         'placeholder="Search units, boxes, Spearheads, notes..." autocomplete="off">'
         '<button type="button" id="search-clear" class="search-clear" aria-label="Clear search" hidden>×</button>'
         '</div>'
+        '<button type="button" class="toggle-btn mobile-filter-toggle" id="mobile-filter-toggle" '
+        'aria-expanded="false" aria-controls="filter-rows-wrap">Filters <span class="mobile-filter-badge" '
+        'id="mobile-filter-badge" hidden>0</span></button>'
         f'<div class="filter-controls-right">{"".join(right_controls)}</div>'
         '</div>'
-        f'{"".join(rows)}'
+        f'<div class="filter-rows-wrap" id="filter-rows-wrap">{"".join(rows)}</div>'
         '<div class="filter-status-bar">'
         '<span id="showing-summary"></span>'
         '<div class="filter-actions-inline">'
         '<button type="button" class="link-btn" id="reset-filters" hidden>Reset filters</button>'
         '<button type="button" class="link-btn" id="toggle-collapse-all">Collapse all</button>'
         '</div></div></section>'
+        f'{inventory_ops.render_edit_pile_banner()}'
     )
 
 
@@ -897,25 +942,37 @@ def render_unit_table(army, us) -> str:
             army["system"], army["army"], u["spearhead"], u["unit"], u["box"], u["notes"], u["state"]
         ]).lower()
         prio_attr = ' data-prio="1"' if u.get("prio") else ""
-        cross_attr = ' data-cross="1"' if u.get("cross") else ""
+        cross_attr = (
+            f' data-cross="1" data-source-sys="{esc(u["system"])}" data-source-army="{esc(u["army"])}"'
+            if u.get("cross") else ""
+        )
         excl_attr = ' data-excluded="1"' if u.get("excluded") else ""
         sh_val = "1" if u["spearhead"] else "0"
+        sh_name_attr = f' data-spearhead-name="{esc(u["spearhead"])}"' if u["spearhead"] else ""
         prio_badge = f'<span class="pbadge">#{u["prio"]}</span>' if u.get("prio") else ""
         cross_badge = '<span class="xbadge">Cross-listed</span>' if u.get("cross") else ""
+        next_st = inventory_ops.NEXT_STATE.get(u["state"], "")
+        adv_btn = (
+            f'<button type="button" class="row-edit-btn row-adv-btn" data-row-advance="1" '
+            f'data-next-state="{esc(next_st)}" title="Advance to {esc(next_st)}">\u2192 {esc(next_st)}</button>'
+            if next_st else ""
+        )
+        edit_btn = '<button type="button" class="row-edit-btn" data-row-edit="1" title="Edit or delete unit">\u270e Edit</button>'
         rows.append(
             f'<tr data-state="{slug(u["state"])}" data-models="{u["models"]}" '
-            f'data-spearhead="{sh_val}"{cross_attr}{excl_attr}{prio_attr} '
-            f'data-search="{esc(search_blob)}">'
+            f'data-spearhead="{sh_val}"{sh_name_attr}{cross_attr}{excl_attr}{prio_attr} '
+            f'data-unit="{esc(u["unit"])}" data-search="{esc(search_blob)}">'
             f'<td class="unit-cell">{esc(u["unit"])}{prio_badge}{cross_badge}</td>'
             f'<td class="n">{u["models"]}</td>'
             f'<td><span class="state-pill" style="--c:{STATE_CSS_VAR[u["state"]]}">{esc(u["state"])}</span></td>'
             f'<td class="box-cell">{esc(u["box"])}</td>'
             f'<td class="notes-cell">{esc(u["notes"])}</td>'
+            f'<td class="edit-cell"><div class="row-edit-actions">{adv_btn}{edit_btn}</div></td>'
             '</tr>'
         )
     return (
         '<div class="table-scroll"><table>'
-        '<thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box / Source</th><th>Notes</th></tr></thead>'
+        '<thead><tr><th>Unit</th><th class="n">Models</th><th>State</th><th>Box / Source</th><th>Notes</th><th class="edit-col">Edit</th></tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table></div>'
     )
 
@@ -989,6 +1046,7 @@ def render_army_section(army, show_sys_badge: bool, recipes=()) -> str:
 
     return (
         f'<section id="{aid}" class="{" ".join(classes)}" data-army="{aid}" data-sys="{sys_slug}" '
+        f'data-sys-name="{esc(army["system"])}" data-army-name="{esc(army["army"])}" '
         f'data-other-owner="{"1" if army["owner"] else "0"}" data-has-units="{"1" if army["units"] else "0"}">'
         '<div class="army-header">'
         '<div class="army-title-block">'
@@ -998,6 +1056,8 @@ def render_army_section(army, show_sys_badge: bool, recipes=()) -> str:
         '</div>'
         '<div class="army-header-right">'
         f'<div class="army-mini-stats">{mini_pills}</div>'
+        f'<button type="button" class="toggle-btn army-add-btn" data-pile-add-army="{aid}" '
+        f'title="Add unit to {esc(army["army"])}">\uff0b Add</button>'
         f'<span class="collapse-caret" aria-hidden="true">{CHEVRON_SVG}</span>'
         '</div></div>'
         f'{bar_wrap}'
@@ -1048,8 +1108,6 @@ def build_home_page(all_units, armies, prios, systems, snapshots=(), recipes=())
     parts = [
         render_priorities(prios),
         render_hobby_picker(picker_data),
-        render_hobby_bench(picker_data, default_filter="all", featured_army="", prios=prios,
-                           units_ref="hobby-data", recipes=recipes, include_studio_rack=True),
         render_realm_portals(armies, systems),
         render_timeline(snapshots),
         '<div class="section-heading">'
@@ -1082,7 +1140,7 @@ def build_home_page(all_units, armies, prios, systems, snapshots=(), recipes=())
         '<button type="button" class="toggle-btn" id="empty-reset-btn">Reset all filters</button>'
         '</div>'
     )
-    parts.append(inventory_ops.render_staging_drawer(INVENTORY))
+    parts.append(inventory_ops.render_staging_drawer(INVENTORY, armies=armies))
 
     return render_html_doc(
         page_kind="home",
@@ -1092,6 +1150,67 @@ def build_home_page(all_units, armies, prios, systems, snapshots=(), recipes=())
         nav_html=nav_html,
         hero_html=hero_html,
         main_html="\n".join(p for p in parts if p),
+    )
+
+
+def build_tools_page(all_units, armies, prios, systems, recipes=()) -> str:
+    """Dedicated Hobby Tools page housing Hobby Bench, Forge Session Coach, and Paint Recipe Studio."""
+    nav_html = render_nav("tools", all_units, armies, systems)
+    picker_data = hobby_picker_data(all_units, armies, prios)
+    unfinished_units = len(picker_data.get("units", []))
+    unfinished_models = sum(u["models"] for u in picker_data.get("units", []))
+    n_recipes = len(recipes)
+    hero_html = (
+        '<section class="hero hero-compact">'
+        '<div class="hero-bg" aria-hidden="true"></div>'
+        '<div class="hero-scrim" aria-hidden="true"></div>'
+        '<div class="hero-inner">'
+        '<div class="hero-top">'
+        '<div class="hero-copy">'
+        f'<div class="hero-eyebrow">{esc(TOOLS_META["eyebrow"])}</div>'
+        f'<h1>{esc(TOOLS_META["title"])}</h1>'
+        f'<p class="hero-lead">{esc(TOOLS_META["tagline"])}</p>'
+        '</div>'
+        '<div class="tools-hero-stats">'
+        f'<span><strong>{unfinished_units}</strong> unfinished units ({unfinished_models} models)</span>'
+        f'<span><strong>{n_recipes}</strong> curated paint recipes</span>'
+        '</div>'
+        '</div>'
+        '</div></section>'
+    )
+
+    tab_bar = (
+        '<nav class="tools-tabbar" id="tools-tabbar" role="tablist" aria-label="Hobby tools">'
+        '<button type="button" class="chip" role="tab" id="tool-tab-hobby-bench" data-tool-tab="hobby-bench" aria-selected="true">\U0001f3a1 Hobby Bench</button>'
+        '<button type="button" class="chip" role="tab" id="tool-tab-forge-coach" data-tool-tab="forge-coach" aria-selected="false">\u23f1\ufe0f Forge Session Coach</button>'
+        '<button type="button" class="chip" role="tab" id="tool-tab-paint-studio" data-tool-tab="paint-studio" aria-selected="false">\U0001f3a8 Paint Recipe Studio</button>'
+        '<button type="button" class="chip" role="tab" id="tool-tab-all" data-tool-tab="all" aria-selected="false">All Tools</button>'
+        '</nav>'
+    )
+
+    parts = [
+        tab_bar,
+        render_hobby_bench(
+            picker_data,
+            default_filter="all",
+            featured_army="",
+            prios=prios,
+            recipes=recipes,
+            include_studio_rack=True,
+            tabbed_tools=True,
+        ),
+        inventory_ops.render_staging_drawer(INVENTORY, armies=armies),
+    ]
+
+    return render_html_doc(
+        page_kind="tools",
+        meta=TOOLS_META,
+        page_title="Hobby Tools — Pile of Potential",
+        description="Hobby Bench Spin-the-Pile wheel, Forge Session Coach painting timer, and Paint Recipe Studio.",
+        nav_html=nav_html,
+        hero_html=hero_html,
+        main_html="\n".join(p for p in parts if p),
+        script_html='<script src="assets/hobby.js"></script>\n',
     )
 
 
@@ -1124,6 +1243,7 @@ def build_system_page(system: str, all_units, armies, prios, systems, recipes=()
         '<button type="button" class="toggle-btn" id="empty-reset-btn">Reset all filters</button>'
         '</div>'
     )
+    parts.append(inventory_ops.render_staging_drawer(INVENTORY, armies=armies))
 
     return render_html_doc(
         page_kind=sys_slug,
@@ -1262,7 +1382,7 @@ def build_plan_page(prio, all_units, armies, systems, recipes=(), repo=None) -> 
             include_studio_rack=False,
         )
     )
-    parts.append(inventory_ops.render_staging_drawer(INVENTORY))
+    parts.append(inventory_ops.render_staging_drawer(INVENTORY, armies=armies))
 
     return render_html_doc(
         page_kind="plan",
@@ -1496,7 +1616,7 @@ def render_hobby_picker(data) -> str:
         '<h2 class="picker-title">What should I work on tonight?</h2>'
         '</div>'
         f'<span class="picker-sub">{len(data["units"])} unfinished units \u00b7 {n_models} models still on the pile '
-        f'\u00b7 <a class="bench-jump-link" href="#hobby-bench">\U0001f525 Open Hobby Bench \u2193</a></span>'
+        f'\u00b7 <a class="bench-jump-link" href="tools.html#hobby-bench">\u2692 Open Hobby Tools \u2192</a></span>'
         '</div>'
         '<div class="picker-controls">'
         '<div class="picker-control"><span class="filter-label">Time tonight</span>'
@@ -1568,7 +1688,7 @@ def hobby_bench_data(picker_data: dict, default_filter: str = "all", featured_ar
 
 def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_army: str = "",
                        prios=(), featured_plan: str = "", units_ref: str = "",
-                       recipes=(), include_studio_rack: bool = False) -> str:
+                       recipes=(), include_studio_rack: bool = False, tabbed_tools: bool = False) -> str:
     """Render the warm forge-and-parchment Interactive Hobby Bench (Wheel + Forge Timer + Paint Recipes)."""
     units = picker_data.get("units", [])
     if not units:
@@ -1642,8 +1762,9 @@ def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_
         if include_studio_rack and recipe_list else ""
     )
 
+    tabbed_attr = ' data-tools-tabbed="1"' if tabbed_tools else ""
     return (
-        '<section class="bench-panel" id="hobby-bench" aria-label="Interactive Hobby Bench">'
+        f'<section class="bench-panel" id="hobby-bench"{tabbed_attr} aria-label="Interactive Hobby Bench">'
         '<div class="bench-head">'
         '<div>'
         '<div class="picker-kicker">\U0001f525 Forge &amp; Parchment Studio</div>'
@@ -1658,7 +1779,7 @@ def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_
 
         '<div class="bench-grid">'
         # Left column: Spin the Pile Wheel
-        '<div class="bench-card wheel-card">'
+        '<div class="bench-card wheel-card" id="tool-hobby-bench" data-tool-section="hobby-bench">'
         '<div class="bench-card-head">'
         '<div class="bench-card-kicker">\U0001f3a1 Spin the Pile</div>'
         '<h3 class="bench-card-title">Fate of the Unpainted</h3>'
@@ -1678,7 +1799,7 @@ def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_
         '</div>'
 
         # Right column: Forge Painting Session Coach & Batch Pipeline Timer
-        '<div class="bench-card forge-card">'
+        '<div class="bench-card forge-card" id="forge-coach" data-tool-section="forge-coach">'
         '<div class="bench-card-head">'
         '<div class="bench-card-kicker">\u23f1\ufe0f Forge Session Coach</div>'
         '<h3 class="bench-card-title">Painting Timer &amp; Batch Pipeline</h3>'
@@ -1742,7 +1863,8 @@ def render_hobby_bench(picker_data: dict, default_filter: str = "all", featured_
         '</div>'
 
         # Bottom full-width section: Curated Paint Recipe Studio
-        '<div class="bench-recipes" id="bench-recipes">'
+        '<div class="bench-recipes" id="bench-recipes" data-tool-section="paint-studio">'
+        '<span class="tool-anchor" id="paint-studio" aria-hidden="true"></span>'
         '<div class="bench-recipes-head">'
         '<div>'
         '<div class="bench-card-kicker">\U0001f3a8 Paint Recipe Studio</div>'
@@ -2113,7 +2235,10 @@ def write_all(units, armies, prios, snapshots=(), recipes=(), repo=None):
     (assets / "hobby.css").write_text(load_hobby_css(), encoding="utf-8")
     (assets / "hobby.js").write_text(load_hobby_js(), encoding="utf-8")
     systems = ordered_systems(armies)
-    wanted_html = {DOCS_DIR / "index.html": build_home_page(units, armies, prios, systems, snapshots, recipes=recipes)}
+    wanted_html = {
+        DOCS_DIR / "index.html": build_home_page(units, armies, prios, systems, snapshots, recipes=recipes),
+        DOCS_DIR / "tools.html": build_tools_page(units, armies, prios, systems, recipes=recipes),
+    }
     for s in systems:
         wanted_html[DOCS_DIR / sys_page_filename(s)] = build_system_page(s, units, armies, prios, systems, recipes=recipes)
     wanted_ics = {}

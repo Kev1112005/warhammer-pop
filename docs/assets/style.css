@@ -299,6 +299,147 @@ input {
   background: rgba(0, 0, 0, 0.28);
 }
 
+/* Tools Dropdown Menu in Top Nav */
+.nav-tools-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.nav-tools-trigger {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  border-color: var(--border);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.nav-tools-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.nav-tools-caret {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-muted);
+  transition: transform 160ms var(--ease);
+}
+
+.nav-tools-menu[open] .nav-tools-caret {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+
+.nav-tools-menu[open] .nav-tools-trigger {
+  color: var(--ink);
+  border-color: var(--accent-mid);
+  background: var(--accent-soft);
+}
+
+.nav-tools-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 200;
+  width: 264px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-mid);
+  background: rgba(16, 19, 24, 0.98);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-tool-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color 140ms var(--ease);
+}
+
+.nav-tool-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink);
+}
+
+.nav-tool-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+  width: 24px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.nav-tool-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.nav-tool-copy strong {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.nav-tool-copy span {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  line-height: 1.25;
+}
+
+.nav-tool-all {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.nav-tool-all:hover {
+  color: var(--ink);
+}
+
+/* Compact Hero for Tools page */
+.hero.hero-compact .hero-inner {
+  padding: 26px 20px 22px;
+}
+
+.hero.hero-compact .hero-top {
+  margin-bottom: 0;
+  align-items: center;
+}
+
+.tools-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(15, 17, 21, 0.78);
+  border: 1px solid var(--border-strong);
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.tools-hero-stats strong {
+  font-family: var(--font-mono);
+  color: var(--accent);
+}
+
 /* ---------- Hero Banner ---------- */
 
 .hero {
@@ -969,6 +1110,40 @@ main {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+
+.mobile-filter-toggle {
+  display: none;
+}
+
+.mobile-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.edit-col,
+.edit-cell,
+.army-add-btn {
+  display: none;
+}
+
+body.edit-pile-mode .edit-col,
+body.edit-pile-mode .edit-cell {
+  display: table-cell;
+}
+
+body.edit-pile-mode .army-add-btn {
+  display: inline-flex;
 }
 
 /* Segmented Control (Spearhead Only / All / Extras) */
@@ -1647,45 +1822,166 @@ footer.site-footer {
 
 @media (max-width: 780px) {
   .nav-inner {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 10px 14px 6px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 8px 12px 5px;
+    min-height: 0;
+    gap: 5px 10px;
+  }
+
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+  }
+
+  .brand-title {
+    font-size: 0.88rem;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .nav-links {
+    grid-column: 1 / -1;
+    padding: 2px 0 4px;
+    gap: 3px;
+  }
+
+  .nav-link {
+    padding: 6px 10px;
+    font-size: 0.81rem;
     gap: 6px;
   }
 
+  .nav-tools-trigger {
+    padding: 6px 10px;
+    font-size: 0.81rem;
+  }
+
   .hero-inner {
-    padding: 28px 14px 24px;
+    padding: 20px 14px 18px;
+  }
+
+  .hero-top {
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
+  .hero-lead {
+    font-size: 0.9rem;
   }
 
   .hero-progress-box {
     width: 100%;
+    padding: 12px 14px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kpi-card {
+    padding: 10px 12px;
+  }
+
+  .kpi-num {
+    font-size: 1.32rem;
+  }
+
+  .realm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+
+  .realm-card {
+    min-height: 132px;
+    padding: 12px;
+  }
+
+  .realm-card-title {
+    font-size: 1.02rem;
+  }
+
+  .realm-card-stats {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    font-size: 0.74rem;
+    margin-bottom: 8px;
+  }
+
+  .realm-card-cta {
+    margin-top: 7px;
+    font-size: 0.72rem;
   }
 
   main {
-    padding: 20px 14px 64px;
+    padding: 16px 12px 72px;
+  }
+
+  .section-heading {
+    margin: 24px 0 12px;
   }
 
   .filter-shell {
-    padding: 14px;
+    padding: 12px;
+  }
+
+  .filter-top-row {
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+  }
+
+  .search-wrap {
+    flex: 1 1 160px;
+    max-width: none;
+  }
+
+  .mobile-filter-toggle {
+    display: inline-flex;
+  }
+
+  .filter-rows-wrap {
+    display: none;
+  }
+
+  .filter-shell.filters-open .filter-rows-wrap {
+    display: block;
+    padding-bottom: 6px;
+  }
+
+  .army-groups {
+    grid-template-columns: 1fr;
   }
 
   .army-header {
-    padding: 14px;
+    padding: 13px 14px;
+    gap: 10px;
   }
 
   .army-bar-wrap,
   .army-body {
-    padding-left: 14px;
-    padding-right: 14px;
+    padding-left: 12px;
+    padding-right: 12px;
   }
 
   .army-mini-stats {
     justify-content: flex-start;
+    gap: 5px;
   }
 
   th,
   td {
-    padding: 8px 9px;
+    padding: 7px 8px;
+  }
+
+  td.unit-cell {
+    min-width: 140px;
   }
 }
 

@@ -4,7 +4,7 @@ Personal pile of potential across **Warhammer 40,000**, **Age of Sigmar**, **Kil
 
 | Looking for | Go to |
 | --- | --- |
-| Live site (Hobby Picker, realm pages, build plans, Collection Timeline) | [kev1112005.github.io/warhammer-pop](https://kev1112005.github.io/warhammer-pop/) |
+| Live site (Hobby Picker, Tools, editable pile, realm pages, build plans, Collection Timeline) | [kev1112005.github.io/warhammer-pop](https://kev1112005.github.io/warhammer-pop/) |
 | Overall totals in Markdown | [SUMMARY.md](SUMMARY.md) |
 | Per-army Markdown tables | [armies/](armies/) (e.g. `armies/40k/dark-angels.md`, `armies/aos/fyreslayers.md`) |
 | System map, interactive features, companions, and architectural decisions | [Warhammer PoP in Linear](https://linear.app/homebrain/project/warhammer-pop-256962f75c67): *Architecture & System Map* and *Decision Log (ADRs)* |
@@ -51,7 +51,7 @@ python3 summarize.py                       # rebuild SUMMARY.md, armies/, docs/ 
 python3 summarize.py --history-repo PATH   # read Collection Timeline & burn-down commits from another checkout
 python3 summarize.py advance "Vulkyn Flameseekers" --to Built --count 3 --dry-run
                                            # preview or apply clean row splits/merges in inventory.csv
-python3 -m unittest discover -v            # run all 110 tests (uses temp dirs; leaves repo clean)
+python3 -m unittest discover -v            # run all 117 tests (uses temp dirs; leaves repo clean)
 node --check docs/assets/app.js && node --check docs/assets/hobby.js && node --check docs/sw.js
 ```
 

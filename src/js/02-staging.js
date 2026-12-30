@@ -73,6 +73,195 @@
     return s;
   }
 
+  function parseCsv(csvText) {
+    var text = String(csvText === null || csvText === undefined ? "" : csvText);
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    var table = [];
+    var row = [];
+    var cell = "";
+    var inQuotes = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (inQuotes) {
+        if (ch === '"') {
+          if (i + 1 < text.length && text.charAt(i + 1) === '"') {
+            cell += '"';
+            i += 1;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          cell += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(cell);
+        cell = "";
+      } else if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && i + 1 < text.length && text.charAt(i + 1) === "\n") {
+          i += 1;
+        }
+        row.push(cell);
+        table.push(row);
+        row = [];
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+    if (cell.length > 0 || row.length > 0) {
+      row.push(cell);
+      table.push(row);
+    }
+    if (!table.length) {
+      return { fields: DEFAULT_FIELDS.slice(), rows: [] };
+    }
+    var fields = table[0].map(function (h) { return String(h || "").trim(); });
+    if (!fields.length || !fields[0]) fields = DEFAULT_FIELDS.slice();
+    var countIdx = fields.indexOf("model_count");
+    var dataRows = [];
+    for (var r = 1; r < table.length; r++) {
+      var raw = table[r];
+      var hasContent = false;
+      for (var c = 0; c < raw.length; c++) {
+        if (String(raw[c] || "").trim() !== "") {
+          hasContent = true;
+          break;
+        }
+      }
+      if (!hasContent) continue;
+      var normalized = [];
+      for (var f = 0; f < fields.length; f++) {
+        var v = f < raw.length ? raw[f] : "";
+        if (f === countIdx) {
+          var parsed = parseInt(String(v || "").trim(), 10);
+          normalized.push(isFinite(parsed) ? parsed : String(v || "").trim());
+        } else {
+          normalized.push(v === undefined || v === null ? "" : String(v));
+        }
+      }
+      dataRows.push(normalized);
+    }
+    return { fields: fields, rows: dataRows };
+  }
+
+  function validateInventoryRows(fields, rows) {
+    var fList = Array.isArray(fields) && fields.length ? fields : DEFAULT_FIELDS;
+    var idx = {};
+    for (var f = 0; f < fList.length; f++) idx[fList[f]] = f;
+    var iSys = idx.game_system !== undefined ? idx.game_system : 0;
+    var iArmy = idx.army !== undefined ? idx.army : 1;
+    var iUnit = idx.unit_name !== undefined ? idx.unit_name : 4;
+    var iCount = idx.model_count !== undefined ? idx.model_count : 5;
+    var iState = idx.state !== undefined ? idx.state : 6;
+    var iAlso = idx.also_in !== undefined ? idx.also_in : 8;
+    var problems = [];
+    var list = Array.isArray(rows) ? rows : [];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      var line = i + 2;
+      if (!String(r[iSys] || "").trim()) problems.push("Line " + line + ": game_system is required.");
+      if (!String(r[iArmy] || "").trim()) problems.push("Line " + line + ": army is required.");
+      if (!String(r[iUnit] || "").trim()) problems.push("Line " + line + ": unit_name is required.");
+      var rawCnt = r[iCount];
+      var cntStr = rawCnt === null || rawCnt === undefined ? "" : String(rawCnt).trim();
+      if (!/^\d+$/.test(cntStr)) {
+        problems.push("Line " + line + ": model_count '" + cntStr + "' must be a non-negative integer.");
+      }
+      var rawSt = String(r[iState] || "").trim();
+      var lowSt = rawSt.toLowerCase();
+      if (lowSt !== "" && lowSt !== "not set" && lowSt !== "unknown" && lowSt !== "?" && !STATE_CANON[lowSt]) {
+        problems.push("Line " + line + ": state '" + rawSt + "' is not one of Unbuilt, Built, Primed, Painted (or blank).");
+      }
+      var also = String(r[iAlso] || "").trim();
+      if (also) {
+        var toks = also.split(";");
+        for (var t = 0; t < toks.length; t++) {
+          var tok = toks[t].trim();
+          if (!tok) continue;
+          var slash = tok.indexOf("/");
+          if (slash <= 0 || slash === tok.length - 1 || !tok.slice(0, slash).trim() || !tok.slice(slash + 1).trim()) {
+            problems.push("Line " + line + ": also_in '" + tok + "' must look like 40k/Orks.");
+          }
+        }
+      }
+    }
+    return problems;
+  }
+
+  function normalizeRowInput(raw, fields, idx) {
+    if (!raw || typeof raw !== "object") return { ok: false, error: "Row details are required." };
+    var sysVal = String(raw.game_system || "").trim();
+    var armyVal = String(raw.army || "").trim();
+    var unitVal = String(raw.unit_name || "").trim();
+    if (!sysVal) return { ok: false, error: "Game system is required." };
+    if (!armyVal) return { ok: false, error: "Army is required." };
+    if (!unitVal) return { ok: false, error: "Unit name is required." };
+    var rawCount = raw.model_count;
+    var count = Math.floor(Number(rawCount));
+    if (rawCount === "" || rawCount === null || rawCount === undefined || !isFinite(count) || count < 1 || String(rawCount).trim() !== String(count)) {
+      return { ok: false, error: "Model count must be an integer of at least 1." };
+    }
+    var rawSt = String(raw.state === null || raw.state === undefined ? "" : raw.state).trim();
+    var lowSt = rawSt.toLowerCase();
+    var canonSt = "";
+    if (lowSt === "" || lowSt === "not set" || lowSt === "unknown" || lowSt === "?") {
+      canonSt = "";
+    } else if (STATE_CANON[lowSt]) {
+      canonSt = STATE_CANON[lowSt];
+    } else {
+      return { ok: false, error: "State must be Unbuilt, Built, Primed, Painted, or Not set." };
+    }
+    var alsoRaw = String(raw.also_in || "").trim();
+    var alsoClean = [];
+    if (alsoRaw) {
+      var parts = alsoRaw.split(";");
+      for (var p = 0; p < parts.length; p++) {
+        var tok = parts[p].trim();
+        if (!tok) continue;
+        var sl = tok.indexOf("/");
+        if (sl <= 0 || sl === tok.length - 1 || !tok.slice(0, sl).trim() || !tok.slice(sl + 1).trim()) {
+          return { ok: false, error: "also_in '" + tok + "' must look like 40k/Orks." };
+        }
+        alsoClean.push(tok.slice(0, sl).trim() + "/" + tok.slice(sl + 1).trim());
+      }
+    }
+    var arr = new Array(fields.length);
+    for (var i = 0; i < fields.length; i++) arr[i] = "";
+    arr[idx.game_system !== undefined ? idx.game_system : 0] = sysVal;
+    arr[idx.army !== undefined ? idx.army : 1] = armyVal;
+    arr[idx.box !== undefined ? idx.box : 2] = String(raw.box || "").trim();
+    arr[idx.spearhead !== undefined ? idx.spearhead : 3] = String(raw.spearhead || "").trim();
+    arr[idx.unit_name !== undefined ? idx.unit_name : 4] = unitVal;
+    arr[idx.model_count !== undefined ? idx.model_count : 5] = count;
+    arr[idx.state !== undefined ? idx.state : 6] = canonSt;
+    arr[idx.notes !== undefined ? idx.notes : 7] = String(raw.notes || "").trim();
+    arr[idx.also_in !== undefined ? idx.also_in : 8] = alsoClean.join("; ");
+    return { ok: true, arr: arr };
+  }
+
+  function buildCommitMessage(updates) {
+    var list = Array.isArray(updates) ? updates : [];
+    if (!list.length) return "Update inventory.csv";
+    var parts = [];
+    for (var i = 0; i < list.length && parts.length < 3; i++) {
+      var u = list[i] || {};
+      var op = String(u.op || "advance").toLowerCase();
+      if (op === "add" && u.row) {
+        parts.push("add " + (u.row.model_count || 1) + " " + (u.row.unit_name || "unit"));
+      } else if (op === "edit" && u.row) {
+        parts.push("edit " + (u.row.unit_name || "unit"));
+      } else if (op === "delete" && u.match) {
+        parts.push("remove " + (u.match.unit_name || "unit"));
+      } else if (u.unit) {
+        parts.push((u.count ? u.count + " " : "") + u.unit + " -> " + (u.toState || ""));
+      }
+    }
+    var tail = list.length > 3 ? " (+" + (list.length - 3) + " more)" : "";
+    return "Update inventory: " + parts.join("; ") + tail;
+  }
+
   function shellQuote(val) {
     var s = val === null || val === undefined ? "" : String(val);
     if (s === "") return "''";
@@ -325,9 +514,66 @@
     var list = Array.isArray(updates) ? updates : [];
 
     var cliCommands = [];
+    var nonCliCount = 0;
     var errors = [];
     var totalMoved = 0;
     var appliedCount = 0;
+
+    function rowSignature(arr) {
+      return [
+        String(arr[iSys] || "").trim().toLowerCase(),
+        String(arr[iArmy] || "").trim().toLowerCase(),
+        String(arr[iBox] || "").trim(),
+        String(arr[iSh] || "").trim(),
+        String(arr[iUnit] || "").trim().toLowerCase(),
+        String(parseInt(arr[iCount], 10) || 0),
+        normalizeRowState(arr[iState]),
+        String(arr[iNotes] || "").trim(),
+        String(arr[iAlso] || "").trim()
+      ].join("\x1f");
+    }
+
+    function matchSignature(m) {
+      return [
+        String(m.game_system || "").trim().toLowerCase(),
+        String(m.army || "").trim().toLowerCase(),
+        String(m.box || "").trim(),
+        String(m.spearhead || "").trim(),
+        String(m.unit_name || "").trim().toLowerCase(),
+        String(parseInt(m.model_count, 10) || 0),
+        normalizeRowState(m.state),
+        String(m.notes || "").trim(),
+        String(m.also_in || "").trim()
+      ].join("\x1f");
+    }
+
+    function findMatchIndex(matchObj) {
+      if (!matchObj || typeof matchObj !== "object") return -1;
+      var want = matchSignature(matchObj);
+      var hits = [];
+      for (var r = 0; r < work.length; r++) {
+        if (rowSignature(work[r]) === want) hits.push(r);
+      }
+      if (!hits.length) return -1;
+      var occ = parseInt(matchObj.occurrence, 10);
+      if (isFinite(occ) && occ >= 0 && occ < hits.length) return hits[occ];
+      return hits[0];
+    }
+
+    function insertIndexForArmy(sysVal, armyVal) {
+      var sLow = String(sysVal || "").trim().toLowerCase();
+      var aLow = String(armyVal || "").trim().toLowerCase();
+      var last = -1;
+      for (var r = 0; r < work.length; r++) {
+        if (
+          String(work[r][iSys] || "").trim().toLowerCase() === sLow &&
+          String(work[r][iArmy] || "").trim().toLowerCase() === aLow
+        ) {
+          last = r;
+        }
+      }
+      return last !== -1 ? last + 1 : work.length;
+    }
 
     function filterByCol(candidates, colIdx, val, allowEmptyExact) {
       if (val === null || val === undefined) return candidates;
@@ -364,6 +610,67 @@
 
     for (var uIdx = 0; uIdx < list.length; uIdx++) {
       var upd = list[uIdx] || {};
+      var opKind = String(upd.op || "advance").trim().toLowerCase();
+
+      if (opKind === "add") {
+        var normAdd = normalizeRowInput(upd.row, fields, idx);
+        if (!normAdd.ok) {
+          errors.push({ index: uIdx, update: upd, reason: normAdd.error });
+          continue;
+        }
+        var addPos = insertIndexForArmy(normAdd.arr[iSys], normAdd.arr[iArmy]);
+        work.splice(addPos, 0, normAdd.arr);
+        appliedCount += 1;
+        nonCliCount += 1;
+        continue;
+      }
+
+      if (opKind === "edit") {
+        var normEdit = normalizeRowInput(upd.row, fields, idx);
+        if (!normEdit.ok) {
+          errors.push({ index: uIdx, update: upd, reason: normEdit.error });
+          continue;
+        }
+        var editIdx = findMatchIndex(upd.match);
+        if (editIdx === -1) {
+          var editName = (upd.match && upd.match.unit_name) || (upd.row && upd.row.unit_name) || "row";
+          errors.push({ index: uIdx, update: upd, reason: "Matching row for " + editName + " not found." });
+          continue;
+        }
+        var oldRow = work[editIdx];
+        var sameArmy =
+          String(oldRow[iSys] || "").trim().toLowerCase() === String(normEdit.arr[iSys] || "").trim().toLowerCase() &&
+          String(oldRow[iArmy] || "").trim().toLowerCase() === String(normEdit.arr[iArmy] || "").trim().toLowerCase();
+        if (sameArmy) {
+          work[editIdx] = normEdit.arr;
+        } else {
+          work.splice(editIdx, 1);
+          var movePos = insertIndexForArmy(normEdit.arr[iSys], normEdit.arr[iArmy]);
+          work.splice(movePos, 0, normEdit.arr);
+        }
+        appliedCount += 1;
+        nonCliCount += 1;
+        continue;
+      }
+
+      if (opKind === "delete") {
+        var delIdx = findMatchIndex(upd.match);
+        if (delIdx === -1) {
+          var delName = (upd.match && upd.match.unit_name) || "row";
+          errors.push({ index: uIdx, update: upd, reason: "Matching row for " + delName + " not found." });
+          continue;
+        }
+        work.splice(delIdx, 1);
+        appliedCount += 1;
+        nonCliCount += 1;
+        continue;
+      }
+
+      if (opKind !== "advance") {
+        errors.push({ index: uIdx, update: upd, reason: "Unsupported operation '" + opKind + "'." });
+        continue;
+      }
+
       var q = String(upd.unit || "").trim();
       var normTo = normalizeTargetState(upd.toState);
       if (!q || !normTo) {
@@ -608,17 +915,25 @@
       summary = errors.length
         ? "0 updates applied (" + errors.length + " skipped)"
         : "No staged updates";
-    } else {
+    } else if (totalMoved > 0 && nonCliCount === 0) {
       summary =
         appliedCount + " staged " + (appliedCount === 1 ? "update" : "updates") +
         " \u00b7 " + totalMoved + " " + (totalMoved === 1 ? "model" : "models") + " moved" +
         (errors.length ? " (" + errors.length + " skipped)" : "");
+    } else {
+      summary =
+        appliedCount + " staged " + (appliedCount === 1 ? "update" : "updates") +
+        (totalMoved > 0 ? " \u00b7 " + totalMoved + " " + (totalMoved === 1 ? "model" : "models") + " moved" : "") +
+        (nonCliCount > 0 ? " \u00b7 " + nonCliCount + " row " + (nonCliCount === 1 ? "edit" : "edits") : "") +
+        (errors.length ? " (" + errors.length + " skipped)" : "");
     }
 
     return {
+      fields: fields,
       rows: work,
       csvText: csvText,
       cliCommands: cliCommands,
+      nonCliCount: nonCliCount,
       unifiedDiff: unifiedDiff,
       summary: summary,
       errors: errors
@@ -631,6 +946,9 @@
     stageNextState: stageNextState,
     applyStagedUpdates: applyStagedUpdates,
     csvEscape: csvEscape,
+    parseCsv: parseCsv,
+    validateInventoryRows: validateInventoryRows,
+    buildCommitMessage: buildCommitMessage,
     formatCliCommand: formatCliCommand,
     baselinePipelineStages: baselinePipelineStages
   };
@@ -783,6 +1101,7 @@
       var uSh = String(u.spearhead || "").trim().toLowerCase();
       var uState = normalizeRowState(u.state);
       staged.forEach(function (item) {
+        if (item.op && item.op !== "advance") return;
         if (
           String(item.unit || "").trim().toLowerCase() === uName &&
           String(item.army || "").trim().toLowerCase() === uArmy &&
@@ -889,15 +1208,79 @@
       document.querySelectorAll(".stage-row-badge").forEach(function (el) {
         if (el.parentNode) el.parentNode.removeChild(el);
       });
-      document.querySelectorAll("tr.has-staged-update").forEach(function (tr) {
+      document.querySelectorAll("tr.staged-new-row, .staged-preview-grp").forEach(function (el) {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
+      document.querySelectorAll("tr.has-staged-update, tr.has-staged-delete").forEach(function (tr) {
         tr.classList.remove("has-staged-update");
+        tr.classList.remove("has-staged-delete");
       });
 
       if (!staged.length) return;
 
-      // Aggregate staged counts per (armyId/army, unit, fromState, spearhead, toState)
+      function appendBadge(tr, text, stageTo, kind) {
+        var cell = tr.querySelector(".unit-cell");
+        if (!cell) return;
+        var span = document.createElement("span");
+        span.className = "stage-row-badge";
+        if (stageTo) span.setAttribute("data-stage-to", slugText(stageTo));
+        if (kind) span.setAttribute("data-stage-kind", kind);
+        span.textContent = text;
+        cell.appendChild(span);
+        tr.classList.add(kind === "delete" ? "has-staged-delete" : "has-staged-update");
+      }
+
+      function findRowsFor(armyId, unitName, fromSlug, spearhead) {
+        var hits = [];
+        var wantUnit = String(unitName || "").trim().toLowerCase();
+        var wantSh = String(spearhead || "").trim().toLowerCase();
+        var sec = armyId ? document.getElementById(armyId) : null;
+        if (sec) {
+          sec.querySelectorAll("tbody tr:not(.staged-new-row)").forEach(function (tr) {
+            var rowUnit = (tr.getAttribute("data-unit") || "").trim().toLowerCase();
+            if (!rowUnit) {
+              var cell = tr.querySelector(".unit-cell");
+              rowUnit = cell && cell.firstChild ? String(cell.firstChild.textContent).trim().toLowerCase() : "";
+            }
+            if (rowUnit !== wantUnit) return;
+            var rowState = tr.getAttribute("data-state") || "";
+            if (fromSlug && rowState && rowState !== fromSlug) return;
+            var rowShFlag = tr.getAttribute("data-spearhead");
+            if (wantSh) {
+              if (rowShFlag === "0") return;
+              var shAttr = (tr.getAttribute("data-spearhead-name") || "").trim().toLowerCase();
+              if (shAttr) {
+                if (shAttr !== wantSh) return;
+              } else {
+                var grp = tr.closest(".grp");
+                var h4 = grp ? grp.querySelector("h4") : null;
+                if (h4 && String(h4.textContent).trim().toLowerCase() !== wantSh) return;
+              }
+            } else if (rowShFlag === "1") {
+              return;
+            }
+            hits.push(tr);
+          });
+        }
+        if (!hits.length) {
+          document.querySelectorAll(".table-scroll tbody tr:not(.staged-new-row)").forEach(function (tr) {
+            if (tr.closest(".army-section")) return;
+            var cell = tr.querySelector(".unit-cell");
+            var rowUnit = cell && cell.firstChild ? String(cell.firstChild.textContent).trim().toLowerCase() : "";
+            if (rowUnit !== wantUnit) return;
+            var pill = tr.querySelector(".state-pill");
+            var pillSlug = pill ? slugText(pill.textContent) : "";
+            if (fromSlug && pillSlug && pillSlug !== fromSlug) return;
+            hits.push(tr);
+          });
+        }
+        return hits;
+      }
+
+      // 1. Aggregate staged advance transitions
       var groups = {};
       staged.forEach(function (item) {
+        if (item.op && item.op !== "advance") return;
         var key = [
           String(item.armyId || "").trim().toLowerCase(),
           String(item.army || "").trim().toLowerCase(),
@@ -908,7 +1291,7 @@
         ].join("\x1f");
         if (!groups[key]) {
           groups[key] = {
-            armyId: item.armyId || "",
+            armyId: item.armyId || (item.system && item.army ? slugText(item.system) + "-" + slugText(item.army) : ""),
             army: item.army || "",
             unit: item.unit || "",
             fromSlug: slugText(normalizeRowState(item.fromState)),
@@ -920,57 +1303,78 @@
         groups[key].count += parseInt(item.count, 10) || 0;
       });
 
-      function appendBadgeToRow(tr, g) {
-        var cell = tr.querySelector(".unit-cell");
-        if (!cell) return;
-        var span = document.createElement("span");
-        span.className = "stage-row-badge";
-        span.setAttribute("data-stage-to", slugText(g.toState));
-        span.textContent = "Staged: +" + g.count + " " + g.toState;
-        cell.appendChild(span);
-        tr.classList.add("has-staged-update");
-      }
-
       Object.keys(groups).forEach(function (k) {
         var g = groups[k];
-        var wantUnit = g.unit.trim().toLowerCase();
-        var wantSh = g.spearhead.trim().toLowerCase();
-        var matchedAny = false;
+        findRowsFor(g.armyId, g.unit, g.fromSlug, g.spearhead).forEach(function (tr) {
+          appendBadge(tr, "Staged: +" + g.count + " " + g.toState, g.toState, "advance");
+        });
+      });
 
-        var sec = g.armyId ? document.getElementById(g.armyId) : null;
-        if (sec) {
-          sec.querySelectorAll("tbody tr").forEach(function (tr) {
-            var cell = tr.querySelector(".unit-cell");
-            var rowUnit = cell && cell.firstChild ? String(cell.firstChild.textContent).trim().toLowerCase() : "";
-            if (rowUnit !== wantUnit) return;
-            var rowState = tr.getAttribute("data-state") || "";
-            if (rowState && rowState !== g.fromSlug) return;
-            var rowShFlag = tr.getAttribute("data-spearhead");
-            if (wantSh) {
-              if (rowShFlag === "0") return;
-              var grp = tr.closest(".grp");
-              var h4 = grp ? grp.querySelector("h4") : null;
-              if (h4 && String(h4.textContent).trim().toLowerCase() !== wantSh) return;
-            } else if (rowShFlag === "1") {
-              return;
+      // 2. Render badges / preview rows for edit, delete, and add operations
+      staged.forEach(function (item, idx) {
+        var op = String(item.op || "advance").toLowerCase();
+        if (op === "edit" && item.match) {
+          var m = item.match;
+          var aid = slugText(m.game_system) + "-" + slugText(m.army);
+          findRowsFor(aid, m.unit_name, slugText(normalizeRowState(m.state)), m.spearhead).forEach(function (tr) {
+            appendBadge(tr, "Staged: Edited", item.row ? normalizeRowState(item.row.state) : "", "edit");
+          });
+        } else if (op === "delete" && item.match) {
+          var dm = item.match;
+          var daid = slugText(dm.game_system) + "-" + slugText(dm.army);
+          findRowsFor(daid, dm.unit_name, slugText(normalizeRowState(dm.state)), dm.spearhead).forEach(function (tr) {
+            appendBadge(tr, "Staged: Removing", "", "delete");
+          });
+        } else if (op === "add" && item.row) {
+          var r = item.row;
+          var targetId = slugText(r.game_system) + "-" + slugText(r.army);
+          var sec = document.getElementById(targetId);
+          if (!sec) return;
+          var body = sec.querySelector(".army-body");
+          if (!body) return;
+          var tbody = null;
+          if (r.spearhead) {
+            var wantShLow = String(r.spearhead).trim().toLowerCase();
+            sec.querySelectorAll(".grp").forEach(function (g) {
+              var h4 = g.querySelector("h4");
+              if (h4 && String(h4.textContent).trim().toLowerCase() === wantShLow) {
+                tbody = g.querySelector("tbody");
+              }
+            });
+          }
+          if (!tbody) {
+            var existingTbody = body.querySelector(".grp.extra tbody") || body.querySelector("tbody");
+            if (existingTbody) {
+              tbody = existingTbody;
+            } else {
+              var grpDiv = document.createElement("div");
+              grpDiv.className = "grp group staged-preview-grp";
+              grpDiv.innerHTML =
+                '<div class="grp-header"><div class="grp-title-wrap"><h4>Staged Additions</h4>' +
+                '<span class="grp-tag">Pending</span></div></div>' +
+                '<div class="table-scroll"><table><thead><tr><th>Unit</th><th class="n">Models</th>' +
+                '<th>State</th><th>Box / Source</th><th>Notes</th><th class="edit-col">Edit</th></tr></thead>' +
+                '<tbody></tbody></table></div>';
+              body.appendChild(grpDiv);
+              tbody = grpDiv.querySelector("tbody");
             }
-            appendBadgeToRow(tr, g);
-            matchedAny = true;
-          });
-        }
-
-        // Also badge unit rows on build plan pages (which don't wrap tables in .army-section)
-        if (!matchedAny) {
-          document.querySelectorAll(".table-scroll tbody tr").forEach(function (tr) {
-            if (tr.closest(".army-section")) return;
-            var cell = tr.querySelector(".unit-cell");
-            var rowUnit = cell && cell.firstChild ? String(cell.firstChild.textContent).trim().toLowerCase() : "";
-            if (rowUnit !== wantUnit) return;
-            var pill = tr.querySelector(".state-pill");
-            var pillSlug = pill ? slugText(pill.textContent) : "";
-            if (pillSlug && pillSlug !== g.fromSlug) return;
-            appendBadgeToRow(tr, g);
-          });
+          }
+          if (!tbody) return;
+          var stLabel = normalizeRowState(r.state);
+          var stSlug = slugText(stLabel);
+          var trNew = document.createElement("tr");
+          trNew.className = "staged-new-row has-staged-update";
+          trNew.innerHTML =
+            '<td class="unit-cell">' + esc(r.unit_name) +
+            '<span class="stage-row-badge" data-stage-kind="add" data-stage-to="' + esc(stSlug) + '">Staged: New</span></td>' +
+            '<td class="n">' + esc(r.model_count) + "</td>" +
+            '<td><span class="state-pill" style="--c:var(--state-' + esc(stSlug) + ')">' + esc(stLabel) + "</span></td>" +
+            '<td class="box-cell">' + esc(r.box || "") + "</td>" +
+            '<td class="notes-cell">' + esc(r.notes || "") + "</td>" +
+            '<td class="edit-cell"><div class="row-edit-actions">' +
+            '<button type="button" class="row-edit-btn" data-stage-remove-inline="' + idx + '">Undo</button>' +
+            "</div></td>";
+          tbody.appendChild(trNew);
         }
       });
     }
@@ -979,29 +1383,43 @@
       latestResult = sourcePayload
         ? applyStagedUpdates(sourcePayload, staged)
         : {
+            fields: DEFAULT_FIELDS.slice(),
             rows: [],
             csvText: "",
-            cliCommands: staged.map(formatCliCommand).filter(Boolean),
+            cliCommands: staged.filter(function (u) { return !u.op || u.op === "advance"; }).map(formatCliCommand).filter(Boolean),
+            nonCliCount: staged.filter(function (u) { return u.op && u.op !== "advance"; }).length,
             unifiedDiff: "",
             summary: staged.length + " staged " + (staged.length === 1 ? "update" : "updates"),
             errors: []
           };
 
       var totalModels = 0;
-      staged.forEach(function (u) { totalModels += parseInt(u.count, 10) || 0; });
+      staged.forEach(function (u) {
+        var op = String(u.op || "advance").toLowerCase();
+        if (op === "add" && u.row) totalModels += parseInt(u.row.model_count, 10) || 0;
+        else if (op === "edit" && u.row) totalModels += parseInt(u.row.model_count, 10) || 0;
+        else if (op === "delete" && u.match) totalModels += parseInt(u.match.model_count, 10) || 0;
+        else totalModels += parseInt(u.count, 10) || 0;
+      });
 
       if (bar) {
         bar.hidden = staged.length === 0;
       }
       if (barCountEl) {
         barCountEl.textContent =
-          staged.length + " staged " + (staged.length === 1 ? "update" : "updates") +
-          " \u00b7 " + totalModels + " " + (totalModels === 1 ? "model" : "models");
+          staged.length + " staged " + (staged.length === 1 ? "change" : "changes") +
+          (totalModels ? " \u00b7 " + totalModels + " " + (totalModels === 1 ? "model" : "models") : "");
       }
       if (barSubEl) {
         barSubEl.innerHTML = latestResult.errors && latestResult.errors.length
-          ? esc(latestResult.errors.length + " item(s) need attention in Sync Drawer")
-          : "Ready to sync back to <code>inventory.csv</code>";
+          ? esc(latestResult.errors.length + " item(s) need attention before saving")
+          : "Ready to save to <code>inventory.csv</code>";
+      }
+
+      var editBannerSave = document.getElementById("edit-banner-save-btn");
+      if (editBannerSave) {
+        editBannerSave.hidden = staged.length === 0;
+        editBannerSave.textContent = "Save Changes (" + staged.length + ")";
       }
 
       if (summaryEl) {
@@ -1013,21 +1431,58 @@
 
       if (pendingListEl) {
         if (!staged.length) {
-          pendingListEl.innerHTML = '<li class="stage-pending-empty">No pending staged transitions.</li>';
+          pendingListEl.innerHTML = '<li class="stage-pending-empty">No pending inventory changes.</li>';
         } else {
           pendingListEl.innerHTML = staged.map(function (item, idx) {
-            var where = [item.army, item.spearhead].filter(Boolean).join(" \u00b7 ");
+            var op = String(item.op || "advance").toLowerCase();
+            var titleHtml = "";
+            var detailHtml = "";
+            if (op === "add" && item.row) {
+              var r = item.row;
+              var whereA = [r.game_system, r.army, r.spearhead].filter(Boolean).join(" \u00b7 ");
+              var stA = normalizeRowState(r.state);
+              titleHtml = "<strong>" + esc(r.unit_name) + "</strong>" +
+                (whereA ? ' <span class="stage-pending-where">' + esc(whereA) + "</span>" : "");
+              detailHtml =
+                '<span class="stage-op-badge stage-op-add">Add</span> ' +
+                '<span class="stage-pending-count">' + esc(r.model_count) + "\u00d7</span> " +
+                '<span class="stage-state-chip" data-state="' + esc(slugText(stA)) + '">' + esc(stA) + "</span>" +
+                (r.box ? ' <span class="stage-pending-where">(' + esc(r.box) + ")</span>" : "");
+            } else if (op === "edit" && item.row) {
+              var er = item.row;
+              var whereE = [er.game_system, er.army, er.spearhead].filter(Boolean).join(" \u00b7 ");
+              var stE = normalizeRowState(er.state);
+              titleHtml = "<strong>" + esc(er.unit_name) + "</strong>" +
+                (whereE ? ' <span class="stage-pending-where">' + esc(whereE) + "</span>" : "");
+              detailHtml =
+                '<span class="stage-op-badge stage-op-edit">Edit</span> ' +
+                '<span class="stage-pending-count">' + esc(er.model_count) + "\u00d7</span> " +
+                '<span class="stage-state-chip" data-state="' + esc(slugText(stE)) + '">' + esc(stE) + "</span>";
+            } else if (op === "delete" && item.match) {
+              var dm = item.match;
+              var whereD = [dm.game_system, dm.army, dm.spearhead].filter(Boolean).join(" \u00b7 ");
+              var stD = normalizeRowState(dm.state);
+              titleHtml = "<strong>" + esc(dm.unit_name) + "</strong>" +
+                (whereD ? ' <span class="stage-pending-where">' + esc(whereD) + "</span>" : "");
+              detailHtml =
+                '<span class="stage-op-badge stage-op-delete">Remove</span> ' +
+                '<span class="stage-pending-count">' + esc(dm.model_count) + "\u00d7</span> " +
+                '<span class="stage-state-chip" data-state="' + esc(slugText(stD)) + '">' + esc(stD) + "</span>";
+            } else {
+              var where = [item.army, item.spearhead].filter(Boolean).join(" \u00b7 ");
+              titleHtml = "<strong>" + esc(item.unit) + "</strong>" +
+                (where ? ' <span class="stage-pending-where">' + esc(where) + "</span>" : "");
+              detailHtml =
+                '<span class="stage-pending-count">' + esc(item.count) + "\u00d7</span> " +
+                '<span class="stage-state-chip" data-state="' + esc(slugText(item.fromState)) + '">' + esc(item.fromState) + "</span>" +
+                ' <span aria-hidden="true">\u2192</span> ' +
+                '<span class="stage-state-chip" data-state="' + esc(slugText(item.toState)) + '">' + esc(item.toState) + "</span>";
+            }
             return (
               '<li class="stage-pending-item">' +
               '<div class="stage-pending-info">' +
-              '<strong>' + esc(item.unit) + "</strong>" +
-              (where ? ' <span class="stage-pending-where">' + esc(where) + "</span>" : "") +
-              '<div class="stage-pending-move">' +
-              '<span class="stage-pending-count">' + esc(item.count) + "\u00d7</span> " +
-              '<span class="stage-state-chip" data-state="' + esc(slugText(item.fromState)) + '">' + esc(item.fromState) + "</span>" +
-              ' <span aria-hidden="true">\u2192</span> ' +
-              '<span class="stage-state-chip" data-state="' + esc(slugText(item.toState)) + '">' + esc(item.toState) + "</span>" +
-              "</div>" +
+              titleHtml +
+              '<div class="stage-pending-move">' + detailHtml + "</div>" +
               "</div>" +
               '<button type="button" class="toggle-btn stage-undo-btn" data-stage-remove="' + idx + '">Undo</button>' +
               "</li>"
@@ -1037,9 +1492,18 @@
       }
 
       if (cliOutEl) {
-        cliOutEl.textContent = latestResult.cliCommands.length
-          ? latestResult.cliCommands.join("\n")
-          : "# No CLI commands pending";
+        if (latestResult.cliCommands.length) {
+          var cliText = latestResult.cliCommands.join("\n");
+          if (latestResult.nonCliCount > 0) {
+            cliText += "\n# Note: " + latestResult.nonCliCount +
+              " add/edit/remove change(s) are included in Save to GitHub, Updated inventory.csv, and Unified Git Patch.";
+          }
+          cliOutEl.textContent = cliText;
+        } else if (latestResult.nonCliCount > 0) {
+          cliOutEl.textContent = "# Add/edit/remove changes use Save to GitHub, Download inventory.csv, or Unified Git Patch.";
+        } else {
+          cliOutEl.textContent = "# No CLI commands pending";
+        }
       }
       if (csvOutEl) {
         csvOutEl.textContent = latestResult.csvText || "";
@@ -1050,6 +1514,7 @@
 
       renderTableBadges();
       if (activeUnit) updateForgeStrip(activeUnit);
+      emitEvent("pop:staged-changed", { staged: staged.slice(), result: latestResult });
     }
 
     function openDrawer() {
@@ -1207,6 +1672,29 @@
     if (clearAllBtn) clearAllBtn.addEventListener("click", clearAllStaged);
     if (barClearBtn) barClearBtn.addEventListener("click", clearAllStaged);
 
+    document.addEventListener("click", function (e) {
+      var inlineUndo = e.target && e.target.closest && e.target.closest("[data-stage-remove-inline]");
+      if (inlineUndo) {
+        var rmIdx = parseInt(inlineUndo.getAttribute("data-stage-remove-inline"), 10);
+        if (isFinite(rmIdx) && rmIdx >= 0 && rmIdx < staged.length) {
+          staged.splice(rmIdx, 1);
+          persistStaged();
+          renderSyncUI();
+        }
+        return;
+      }
+      var openTrigger = e.target && e.target.closest && e.target.closest("[data-open-stage-drawer]");
+      if (openTrigger && (!statusEl || !statusEl.contains(openTrigger))) {
+        openDrawer();
+      }
+    });
+
+    document.addEventListener("pop:sync-applied", function () {
+      var fresh = loadStore(STORAGE_KEY);
+      staged = Array.isArray(fresh) ? fresh : [];
+      renderSyncUI();
+    });
+
     wireCopyButton(copyCliBtn, function () {
       return latestResult.cliCommands.join("\n");
     }, "\u2713 Copied CLI");
@@ -1234,6 +1722,44 @@
           setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
         } catch (e) {}
       });
+    }
+
+    if (root && root.PileOfPotential) {
+      root.PileOfPotential._staging = {
+        getStaged: function () { return staged.slice(); },
+        pushUpdate: function (item) {
+          if (!item || typeof item !== "object") return;
+          if (!item.id) item.id = "stg-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+          staged.push(item);
+          persistStaged();
+          renderSyncUI();
+        },
+        removeUpdate: function (index) {
+          if (index >= 0 && index < staged.length) {
+            staged.splice(index, 1);
+            persistStaged();
+            renderSyncUI();
+          }
+        },
+        clearAll: clearAllStaged,
+        clearAfterCommit: function (nextFields, nextRows) {
+          if (sourcePayload && Array.isArray(nextRows)) {
+            sourcePayload = Object.assign({}, sourcePayload, {
+              fields: Array.isArray(nextFields) && nextFields.length ? nextFields : sourcePayload.fields,
+              rows: nextRows
+            });
+          }
+          staged = [];
+          persistStaged();
+          renderSyncUI();
+        },
+        openDrawer: openDrawer,
+        closeDrawer: closeDrawer,
+        selectTab: selectTab,
+        getSourcePayload: function () { return sourcePayload; },
+        getLatestResult: function () { return latestResult; },
+        renderSyncUI: renderSyncUI
+      };
     }
 
     // Initial sync on load (01-hobby.js runs initBench() before 02-staging.js loads)

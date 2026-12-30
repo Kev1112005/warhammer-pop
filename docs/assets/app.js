@@ -23,6 +23,8 @@
   var sections = Array.prototype.slice.call(document.querySelectorAll("section.army-section"));
   var systemDividers = Array.prototype.slice.call(document.querySelectorAll(".system-divider"));
 
+  if (!sections.length) return;
+
   var st = {
     sys: "all",
     army: "all",
@@ -39,6 +41,10 @@
   var resetBtn = document.getElementById("reset-filters");
   var collapseAllBtn = document.getElementById("toggle-collapse-all");
   var globalEmptyEl = document.getElementById("global-empty");
+  var filterShell = document.getElementById("filters");
+  var mobileFilterToggle = document.getElementById("mobile-filter-toggle");
+  var mobileFilterBadge = document.getElementById("mobile-filter-badge");
+  var userTouchedCollapse = false;
 
   function emptyCounts() {
     var c = {};
@@ -161,6 +167,15 @@
 
     if (searchClear) {
       searchClear.hidden = !st.q;
+    }
+
+    if (mobileFilterBadge) {
+      var activeChipCount =
+        (st.sys !== "all" ? 1 : 0) +
+        (st.army !== "all" ? 1 : 0) +
+        (st.state !== "all" ? 1 : 0);
+      mobileFilterBadge.textContent = String(activeChipCount);
+      mobileFilterBadge.hidden = activeChipCount === 0;
     }
   }
 
@@ -336,6 +351,10 @@
 
       // Update group visibility & per-group visible counts
       sec.querySelectorAll(".grp").forEach(function (g) {
+        if (g.classList.contains("staged-preview-grp")) {
+          g.hidden = false;
+          return;
+        }
         var visInGrp = g.querySelectorAll("tr[data-state]:not([hidden])");
         g.hidden = visInGrp.length === 0;
       });
@@ -404,6 +423,12 @@
       if (st.prio === "only") parts.push("Priorities only");
       if (query) parts.push('Matching "' + st.q.trim() + '"');
       showingEl.textContent = parts.join(" · ");
+    }
+
+    if (isFiltered && !userTouchedCollapse) {
+      sections.forEach(function (sec) {
+        if (!sec.hidden) sec.classList.remove("collapsed");
+      });
     }
 
     updateCollapseButtonLabel();
@@ -533,14 +558,24 @@
   sections.forEach(function (sec) {
     var hdr = sec.querySelector(".army-header");
     if (!hdr) return;
-    hdr.addEventListener("click", function () {
+    hdr.addEventListener("click", function (e) {
+      if (e.target && e.target.closest && e.target.closest("button, a")) return;
+      userTouchedCollapse = true;
       sec.classList.toggle("collapsed");
       updateCollapseButtonLabel();
     });
   });
 
+  if (mobileFilterToggle && filterShell) {
+    mobileFilterToggle.addEventListener("click", function () {
+      var open = filterShell.classList.toggle("filters-open");
+      mobileFilterToggle.setAttribute("aria-expanded", String(open));
+    });
+  }
+
   if (collapseAllBtn) {
     collapseAllBtn.addEventListener("click", function () {
+      userTouchedCollapse = true;
       var visible = sections.filter(function (s) {
         return !s.hidden;
       });
@@ -588,5 +623,19 @@
   });
 
   readHash();
+  // On mobile Home (All Forces) with no active filter, start army cards collapsed so 23 armies stay fast to scan.
+  var hasInitialFilter =
+    st.sys !== "all" ||
+    st.army !== "all" ||
+    st.state !== "all" ||
+    st.scope !== "all" ||
+    st.prio !== "all" ||
+    Boolean(st.q.trim());
+  if (pageKind === "home" && !hasInitialFilter && window.innerWidth <= 780) {
+    sections.forEach(function (sec) {
+      sec.classList.add("collapsed");
+    });
+  }
   apply();
+  document.addEventListener("pop:refresh-filters", apply);
 })();

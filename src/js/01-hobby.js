@@ -427,8 +427,13 @@
       } else if (alt) {
         st.index = +alt.getAttribute("data-pick-alt");
         render();
-      } else if (benchBtn && typeof root.__loadBenchUnit === "function") {
-        root.__loadBenchUnit(benchBtn.getAttribute("data-pick-bench"), true);
+      } else if (benchBtn) {
+        var unitId = benchBtn.getAttribute("data-pick-bench") || "";
+        if (typeof root.__loadBenchUnit === "function") {
+          root.__loadBenchUnit(unitId, true);
+        } else if (typeof location !== "undefined") {
+          location.href = "tools.html" + (unitId ? "?unit=" + encodeURIComponent(unitId) : "") + "#forge-coach";
+        }
       } else if (jump && jumpToArmy(jump.getAttribute("data-pick-jump"), jump.getAttribute("data-pick-unit"))) {
         e.preventDefault();
       }
@@ -844,6 +849,47 @@
     } catch (e) {}
   }
 
+  function resolveToolsTab(hashStr, searchStr, isMobile) {
+    var cleanHash = String(hashStr || "").replace(/^#/, "").trim().toLowerCase();
+    if (cleanHash === "hobby-bench" || cleanHash === "tool-hobby-bench") return "hobby-bench";
+    if (cleanHash === "forge-coach") return "forge-coach";
+    if (cleanHash === "paint-studio" || cleanHash === "bench-recipes" || cleanHash === "rack-studio") {
+      return "paint-studio";
+    }
+    if (cleanHash === "all-tools" || cleanHash === "all") return "all";
+    var qs = String(searchStr || "").replace(/^\?/, "");
+    if (qs && /(?:^|&)unit=[^&]+/.test(qs)) return "forge-coach";
+    return isMobile ? "hobby-bench" : "all";
+  }
+
+  function readUnitQueryParam() {
+    if (typeof location === "undefined" || !location.search) return "";
+    try {
+      var params = new URLSearchParams(location.search);
+      return params.get("unit") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function initNavToolsMenu() {
+    var menu = document.getElementById("nav-tools-menu");
+    if (!menu) return;
+    document.addEventListener("click", function (e) {
+      if (!menu.open) return;
+      if (!menu.contains(e.target)) {
+        menu.open = false;
+      } else if (e.target && e.target.closest && e.target.closest(".nav-tool-item")) {
+        menu.open = false;
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      if ((e.key === "Escape" || e.keyCode === 27) && menu.open) {
+        menu.open = false;
+      }
+    });
+  }
+
   function initBench() {
     var data = readJSON("bench-data");
     var benchEl = document.getElementById("hobby-bench");
@@ -1116,6 +1162,9 @@
         renderPipelineUI();
         emitBenchEvent("pop:bench-unit-change", { unit: unitMap[unitId] });
       }
+      if (typeof activateToolTab === "function" && activeToolTab === "hobby-bench") {
+        activateToolTab("forge-coach", true);
+      }
       if (shouldScroll) {
         var card = benchEl.querySelector(".forge-card");
         if (card && typeof card.scrollIntoView === "function") {
@@ -1124,6 +1173,69 @@
       }
     }
     root.__loadBenchUnit = loadUnitIntoForge;
+
+    // ---- Tools Page Tab Switcher (Hobby Bench / Forge Session Coach / Paint Recipe Studio) ----
+    var tabBar = document.getElementById("tools-tabbar");
+    var isTabbedTools = benchEl.getAttribute("data-tools-tabbed") === "1" && !!tabBar;
+    var activeToolTab = "all";
+    var toolTabBtns = isTabbedTools ? [].slice.call(tabBar.querySelectorAll("[data-tool-tab]")) : [];
+    var toolSections = isTabbedTools ? [].slice.call(benchEl.querySelectorAll("[data-tool-section]")) : [];
+    var benchGridEl = benchEl.querySelector(".bench-grid");
+    var TOOL_HASH_MAP = {
+      "hobby-bench": "#hobby-bench",
+      "forge-coach": "#forge-coach",
+      "paint-studio": "#paint-studio",
+      "all": "#all-tools"
+    };
+
+    function activateToolTab(tabKey, updateHash) {
+      if (!isTabbedTools) return;
+      var valid = TOOL_HASH_MAP[tabKey] ? tabKey : "all";
+      activeToolTab = valid;
+      toolTabBtns.forEach(function (btn) {
+        var on = btn.getAttribute("data-tool-tab") === valid;
+        btn.setAttribute("aria-selected", on ? "true" : "false");
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      var showWheel = valid === "all" || valid === "hobby-bench";
+      var showForge = valid === "all" || valid === "forge-coach";
+      var showPaint = valid === "all" || valid === "paint-studio";
+      toolSections.forEach(function (sec) {
+        var key = sec.getAttribute("data-tool-section");
+        if (key === "hobby-bench") sec.hidden = !showWheel;
+        else if (key === "forge-coach") sec.hidden = !showForge;
+        else if (key === "paint-studio") sec.hidden = !showPaint;
+      });
+      if (benchGridEl) {
+        benchGridEl.hidden = !showWheel && !showForge;
+        benchGridEl.classList.toggle("bench-grid-single", (showWheel && !showForge) || (!showWheel && showForge));
+      }
+      benchEl.setAttribute("data-active-tool", valid);
+      if (showWheel && typeof drawWheel === "function") {
+        drawWheel();
+      }
+      if (updateHash && typeof history !== "undefined" && typeof history.replaceState === "function" &&
+          typeof location !== "undefined" && String(location.hash || "").indexOf("#pop-sync=") !== 0) {
+        try {
+          history.replaceState(null, "", location.pathname + location.search + TOOL_HASH_MAP[valid]);
+        } catch (e) {}
+      }
+    }
+
+    if (isTabbedTools) {
+      toolTabBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          activateToolTab(btn.getAttribute("data-tool-tab"), true);
+        });
+      });
+      if (typeof root.addEventListener === "function") {
+        root.addEventListener("hashchange", function () {
+          if (typeof location === "undefined" || String(location.hash || "").indexOf("#pop-sync=") === 0) return;
+          var nextTab = resolveToolsTab(location.hash, location.search, root.innerWidth <= 780);
+          activateToolTab(nextTab, false);
+        });
+      }
+    }
 
     // ---- Spin the Pile Canvas 2D Prize Wheel ----
     var canvas = document.getElementById("wheel-canvas");
@@ -1458,10 +1570,18 @@
     }
 
     // Initial render
+    var initialUnitId = readUnitQueryParam();
+    if (initialUnitId && unitSelect && unitMap[initialUnitId]) {
+      unitSelect.value = initialUnitId;
+    }
     setWheelFilter(wheel.filter, false);
     updateRingUI();
     renderPipelineUI();
     renderLogUI();
+    if (isTabbedTools && typeof location !== "undefined") {
+      var initialTab = resolveToolsTab(location.hash, location.search, (root.innerWidth || 1024) <= 780);
+      activateToolTab(initialTab, false);
+    }
     emitBenchEvent("pop:bench-unit-change", { unit: currentUnit() });
   }
 
@@ -1477,6 +1597,7 @@
     filterWheelUnits: filterWheelUnits,
     formatTimer: formatTimer,
     computeStreak: computeStreak,
+    resolveToolsTab: resolveToolsTab,
     _helpers: {
       esc: esc,
       load: load,
@@ -1493,6 +1614,7 @@
   else root.PileOfPotential = api;
 
   if (typeof document !== "undefined") {
+    initNavToolsMenu();
     initPicker();
     initPlan();
     initPrioCountdowns();

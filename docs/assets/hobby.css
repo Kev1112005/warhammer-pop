@@ -3642,3 +3642,586 @@ body.sync-modal-open {
     page-break-inside: avoid;
   }
 }
+
+/* Pile of Potential: Tools Page Tabs, In-Site Pile Editor Modal, & Direct Save to GitHub.
+   Source: src/css/06-pile-editor.css (bundled into docs/assets/hobby.css by summarize.py). */
+
+/* ---------- Tools Page Switcher Bar ---------- */
+
+.tools-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.tools-tabbar .chip {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 36px;
+  font-size: 0.84rem;
+}
+
+.tools-tabbar .chip[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.bench-grid.bench-grid-single {
+  grid-template-columns: minmax(0, 720px);
+  justify-content: center;
+}
+
+#hobby-bench[data-active-tool="paint-studio"] .bench-recipes {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.tool-anchor {
+  display: block;
+  position: relative;
+  top: -76px;
+  height: 0;
+  pointer-events: none;
+}
+
+/* ---------- Edit Pile Mode Controls & Banner ---------- */
+
+.edit-pile-toggle[aria-pressed="true"] {
+  background: rgba(224, 130, 47, 0.22);
+  border-color: rgba(224, 130, 47, 0.65);
+  color: #f4be7d;
+}
+
+.edit-pile-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: -14px 0 22px;
+  padding: 11px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(224, 130, 47, 0.48);
+  background: linear-gradient(155deg, rgba(224, 130, 47, 0.14), rgba(16, 19, 24, 0.96));
+  box-shadow: var(--shadow-soft);
+}
+
+.edit-pile-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+.edit-pile-banner-copy strong {
+  color: #f4be7d;
+}
+
+.edit-pile-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e0822f;
+  box-shadow: 0 0 8px rgba(224, 130, 47, 0.85);
+  flex-shrink: 0;
+}
+
+.edit-pile-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.edit-banner-btn {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 0.78rem;
+}
+
+.army-add-btn {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  border-color: rgba(224, 130, 47, 0.5);
+  color: #f4be7d;
+  background: rgba(224, 130, 47, 0.12);
+}
+
+.army-add-btn:hover {
+  background: rgba(224, 130, 47, 0.24);
+  color: #fff;
+}
+
+.edit-col,
+.edit-cell {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.row-edit-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.row-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.row-edit-btn:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.row-adv-btn {
+  border-color: rgba(62, 165, 109, 0.45);
+  background: rgba(62, 165, 109, 0.14);
+  color: #8ee0b0;
+}
+
+.row-adv-btn:hover {
+  border-color: rgba(62, 165, 109, 0.75);
+  background: rgba(62, 165, 109, 0.24);
+  color: #c2f5d6;
+}
+
+/* Optimistic row preview states */
+tr.has-staged-delete td {
+  opacity: 0.52;
+  text-decoration: line-through;
+  background: rgba(182, 61, 57, 0.08);
+}
+
+tr.has-staged-delete td:first-child {
+  box-shadow: inset 3px 0 0 #b63d39;
+}
+
+tr.staged-new-row td {
+  background: rgba(205, 163, 85, 0.08);
+}
+
+tr.staged-new-row td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.stage-row-badge[data-stage-kind="delete"] {
+  border-color: rgba(182, 61, 57, 0.55);
+  background: rgba(182, 61, 57, 0.18);
+  color: #f0a29e;
+}
+
+.stage-row-badge[data-stage-kind="add"] {
+  border-color: var(--accent-mid);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.stage-op-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.stage-op-add {
+  background: rgba(62, 165, 109, 0.18);
+  color: #8ee0b0;
+  border: 1px solid rgba(62, 165, 109, 0.45);
+}
+
+.stage-op-edit {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent-mid);
+}
+
+.stage-op-delete {
+  background: rgba(182, 61, 57, 0.18);
+  color: #f0a29e;
+  border: 1px solid rgba(182, 61, 57, 0.5);
+}
+
+/* ---------- Pile Editor Modal ---------- */
+
+body.pe-modal-open {
+  overflow: hidden;
+}
+
+.pe-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(7, 9, 12, 0.8);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.pe-backdrop[hidden] {
+  display: none;
+}
+
+.pe-dialog {
+  width: min(560px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--accent-mid);
+  background:
+    radial-gradient(ellipse 70% 50% at 100% 0%, rgba(224, 130, 47, 0.12), transparent 60%),
+    linear-gradient(170deg, rgba(28, 23, 19, 0.99), rgba(14, 16, 20, 0.99));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.68);
+}
+
+.pe-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pe-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pe-cross-notice {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-mid);
+  background: var(--accent-soft);
+  font-size: 0.78rem;
+  color: var(--ink);
+}
+
+.pe-mode-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.pe-mode-tabs .chip {
+  flex: 1;
+  justify-content: center;
+}
+
+.pe-mode-tabs .chip[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.pe-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pe-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pe-field .filter-label {
+  margin-bottom: 0;
+}
+
+.pe-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pe-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.pe-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.pe-army-custom {
+  margin-top: 6px;
+}
+
+.pe-adv-current {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+}
+
+.pe-adv-current strong {
+  color: var(--ink);
+}
+
+.pe-adv-count-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pe-count-input {
+  width: 84px;
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.pe-state-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.pe-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(182, 61, 57, 0.55);
+  background: rgba(182, 61, 57, 0.16);
+  color: #f0a29e;
+  font-size: 0.8rem;
+}
+
+.pe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.pe-actions-split {
+  justify-content: space-between;
+}
+
+.pe-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.pe-delete-btn {
+  border-color: rgba(182, 61, 57, 0.5);
+  color: #f0a29e;
+}
+
+.pe-delete-btn:hover,
+.pe-delete-btn.is-armed {
+  background: rgba(182, 61, 57, 0.25);
+  border-color: #d9534f;
+  color: #fff;
+}
+
+/* ---------- Save to GitHub Tab Inside Sync Drawer ---------- */
+
+.gh-conn-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(10, 12, 16, 0.65);
+}
+
+.gh-conn-badge {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.gh-conn-badge.is-connected {
+  color: #8ee0b0;
+  font-weight: 600;
+}
+
+.gh-setup-card {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(14, 17, 22, 0.75);
+  overflow: hidden;
+}
+
+.gh-setup-summary {
+  padding: 9px 12px;
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.gh-setup-summary:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.gh-setup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.gh-setup-help {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.gh-setup-help code,
+.gh-security-note code,
+.gh-status-line code {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: var(--accent);
+}
+
+.gh-setup-actions,
+.gh-commit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gh-security-note {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.gh-commit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: rgba(10, 12, 16, 0.65);
+}
+
+.gh-status-line {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.gh-status-line:empty {
+  display: none;
+}
+
+.gh-status-line.is-ok {
+  color: #8ee0b0;
+}
+
+.gh-status-line.is-err {
+  color: #f0a29e;
+}
+
+/* ---------- Mobile Adjustments ---------- */
+
+@media (max-width: 640px) {
+  .tools-tabbar {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .tools-tabbar .chip {
+    font-size: 0.78rem;
+    padding: 6px 8px;
+  }
+
+  .pe-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .pe-dialog {
+    width: 100%;
+    max-height: 92vh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding: 16px 14px 20px;
+  }
+
+  .pe-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .edit-pile-banner {
+    padding: 10px 12px;
+  }
+}
+
+@media print {
+  .tools-tabbar,
+  .edit-pile-toggle,
+  .edit-pile-banner,
+  .edit-col,
+  .edit-cell,
+  .army-add-btn,
+  #pile-editor-modal {
+    display: none !important;
+  }
+}

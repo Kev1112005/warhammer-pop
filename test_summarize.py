@@ -177,7 +177,7 @@ class GeneratedSiteTests(unittest.TestCase):
         self.assertIn("models to paint by Mar 28", self.result.stdout)
 
     def test_all_pages_and_assets_written(self):
-        for name in ("index.html", "40k.html", "aos.html", "kill-team.html", "warcry.html", "plan-magmic-fyrd.html"):
+        for name in ("index.html", "tools.html", "40k.html", "aos.html", "kill-team.html", "warcry.html", "plan-magmic-fyrd.html"):
             self.assertIn(name, self.pages)
         for asset in ("hobby.css", "hobby.js", "style.css", "app.js"):
             self.assertTrue((self.docs / "assets" / asset).exists(), asset)
@@ -317,28 +317,37 @@ class GeneratedSiteTests(unittest.TestCase):
                 self.assertNotIn("fonts.googleapis.com", css_text)
                 self.assertIsNone(re.search(r'@import\s+url\(["\']?https?://', css_text, re.I))
 
-    def test_hobby_bench_embedded_on_home_and_plan_pages(self):
-        for page_name, expected_filter, expects_ref in (
-            ("index.html", "all", True),
-            ("plan-magmic-fyrd.html", "plan:magmic-fyrd", False),
+    def test_hobby_bench_embedded_on_tools_and_plan_pages(self):
+        # Home page stays lean on mobile: Hobby Bench / Forge Coach / Paint Recipe Studio live in Tools.
+        index = self.pages["index.html"]
+        self.assertNotIn('id="hobby-bench"', index)
+        self.assertNotIn('id="rack-studio"', index)
+        for name, text in self.pages.items():
+            with self.subTest(nav_page=name):
+                self.assertIn('id="nav-tools-menu"', text)
+                self.assertIn('href="tools.html#hobby-bench"', text)
+                self.assertIn('href="tools.html#forge-coach"', text)
+                self.assertIn('href="tools.html#paint-studio"', text)
+
+        for page_name, expected_filter in (
+            ("tools.html", "all"),
+            ("plan-magmic-fyrd.html", "plan:magmic-fyrd"),
         ):
             with self.subTest(page=page_name):
                 html_text = self.pages[page_name]
                 self.assertIn('id="hobby-bench"', html_text)
                 self.assertIn('id="wheel-canvas"', html_text)
+                self.assertIn('id="forge-coach"', html_text)
                 self.assertIn('id="forge-unit-select"', html_text)
                 self.assertIn('id="forge-pipeline-list"', html_text)
                 self.assertIn('id="bench-recipes"', html_text)
+                self.assertIn('id="paint-studio"', html_text)
                 bdata = json_block(html_text, "bench-data")
                 self.assertEqual(bdata["defaultFilter"], expected_filter)
                 self.assertEqual(len(bdata["stages"]), 8)
                 self.assertEqual([p["minutes"] for p in bdata["presets"]], [15, 30, 45, 60])
                 self.assertGreaterEqual(len(bdata["recipes"]), 9)
-                if expects_ref:
-                    self.assertEqual(bdata.get("unitsRef"), "hobby-data")
-                    self.assertNotIn("units", bdata)
-                else:
-                    self.assertGreater(len(bdata["units"]), 0)
+                self.assertGreater(len(bdata["units"]), 0)
 
     def test_paint_recipe_cards_and_army_surfacing(self):
         index = self.pages["index.html"]
@@ -391,6 +400,7 @@ class GeneratedSiteTests(unittest.TestCase):
         sw_path = self.docs / "sw.js"
         self.assertTrue(sw_path.exists())
         sw_text = sw_path.read_text(encoding="utf-8")
+        self.assertIn("./tools.html", sw_text)
         self.assertIn("./plan-magmic-fyrd.ics", sw_text)
         self.assertIn("./manifest.webmanifest", sw_text)
         self.assertIn("./assets/icon.svg", sw_text)
@@ -398,20 +408,47 @@ class GeneratedSiteTests(unittest.TestCase):
             r = subprocess.run(["node", "--check", str(sw_path)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
 
-        # Home page includes velocity strip, studio paint rack, staging drawer, and PWA sync modal
+        # Home page includes velocity strip, mobile filter toggle, editable pile controls, staging drawer, and PWA sync modal
         index = self.pages["index.html"]
         for needle in (
             'rel="manifest" href="manifest.webmanifest"',
             'id="vel-strip"',
-            'id="rack-studio"',
-            'id="stage-forge-strip"',
+            'id="mobile-filter-toggle"',
+            'id="edit-pile-toggle"',
+            'id="edit-pile-banner"',
+            'id="pile-editor-modal"',
             'id="stage-bar"',
             'id="stage-drawer"',
+            'id="stage-tab-github"',
             'id="sync-modal"',
             'id="sync-open-btn"',
             "Fenrisian Grey Armour",
         ):
             self.assertIn(needle, index)
+
+        # Dedicated Tools page includes tab switcher, Hobby Bench, Forge Session Coach, Paint Recipe Studio & Studio Paint Rack
+        tools_page = self.pages["tools.html"]
+        for needle in (
+            'id="tools-tabbar"',
+            'id="hobby-bench"',
+            'id="forge-coach"',
+            'id="paint-studio"',
+            'id="rack-studio"',
+            'id="stage-forge-strip"',
+            'id="stage-bar"',
+            'id="stage-drawer"',
+            'id="sync-modal"',
+        ):
+            self.assertIn(needle, tools_page)
+
+        # Realm pages also support in-site pile editing and saving back to GitHub
+        for realm in ("40k.html", "aos.html", "kill-team.html", "warcry.html"):
+            with self.subTest(realm=realm):
+                rp = self.pages[realm]
+                self.assertIn('id="edit-pile-toggle"', rp)
+                self.assertIn('id="pile-editor-modal"', rp)
+                self.assertIn('id="stage-drawer"', rp)
+                self.assertIn('data-row-edit="1"', rp)
 
         # Plan page includes burn-down chart, ICS download, print button, and focused shopping list
         plan_page = self.pages["plan-magmic-fyrd.html"]
@@ -712,10 +749,13 @@ class HobbyJsTests(unittest.TestCase):
     def test_bundled_hobby_js_exports_all_modules(self):
         out = self.node(
             'const a=require("./hobby.js");'
-            'const keys=["rank","pace","filterWheelUnits","computeStreak",'
-            '"applyStagedUpdates","formatCliCommand","baselinePipelineStages",'
+            'const keys=["rank","pace","filterWheelUnits","computeStreak","resolveToolsTab",'
+            '"applyStagedUpdates","formatCliCommand","baselinePipelineStages","parseCsv",'
+            '"validateInventoryRows","buildCommitMessage",'
             '"rackStats","formatShoppingList","burndownTodayX","formatBurndownReadout",'
-            '"exportSyncBundle","mergeSyncBundle","encodeSyncPayload","decodeSyncPayload"];'
+            '"exportSyncBundle","mergeSyncBundle","encodeSyncPayload","decodeSyncPayload",'
+            '"encodeUtf8Base64","decodeUtf8Base64","parseRepoSlug","isValidGitSha",'
+            '"findRawRowsForRenderedRow","commitInventoryToGitHub"];'
             'console.log(JSON.stringify(keys.filter(k=>typeof a[k]!=="function")))'
         )
         self.assertEqual(out, [])

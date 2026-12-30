@@ -4,7 +4,7 @@
   "use strict";
 
   var CACHE_PREFIX = "warhammer-pop-";
-  var CACHE_NAME = "warhammer-pop-442f2dbfd091";
+  var CACHE_NAME = "warhammer-pop-90dbe07f4004";
   var PRECACHE = [
   "./40k.html",
   "./aos.html",
@@ -23,6 +23,7 @@
   "./manifest.webmanifest",
   "./plan-magmic-fyrd.html",
   "./plan-magmic-fyrd.ics",
+  "./tools.html",
   "./warcry.html"
 ];
 
